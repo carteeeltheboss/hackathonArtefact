@@ -1,0 +1,851 @@
+% ============================================================================
+% EMSI AGENTIC PRESENTATION TEMPLATE
+% ----------------------------------------------------------------------------
+% PURPOSE
+%   This file is a reusable visual model for school projects, internships,
+%   final-year projects, research presentations and technical demonstrations.
+%
+% AI CONTRACT
+%   - Preserve the design system, EMSI identity, layout helpers and TikZ styles.
+%   - Replace all placeholder content with project facts from the supplied YAML.
+%   - Remove irrelevant modules rather than leaving empty slides.
+%   - Keep partner/company branding conditional.
+%   - Prefer diagrams where they explain better than text.
+% ============================================================================
+
+\documentclass[aspectratio=169]{beamer}
+
+% ----------------------------------------------------------------------------
+% 1. COMPATIBLE ENGINE AND PACKAGES -- normally preserve
+% ----------------------------------------------------------------------------
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+  \defaultfontfeatures{Ligatures=TeX}
+  \setsansfont{Latin Modern Sans}
+\fi
+
+\usepackage{textpos}
+\usepackage{graphicx}
+\graphicspath{{./}{assets/}{assets/logos/}{assets/images/}{assets/user/}}
+\usepackage{wrapfig}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,backgrounds,calc,fit,matrix,positioning,shapes.geometric,shapes.symbols}
+\usepackage{amsmath,amssymb}
+\usepackage[framemethod=TikZ]{mdframed}
+\usepackage{caption}
+\usepackage{array}
+\usepackage{pgfgantt}
+\usepackage{pgf-umlsd}
+\usepackage{listings}
+\usepackage{adjustbox}
+\usepackage{xparse}
+\hfuzz=3pt
+
+\usetheme{Boadilla}
+\usecolortheme{default}
+\setbeamercolor{structure}{fg=blue!65!black}
+\setbeamercolor{alerted text}{fg=red!75!black}
+\setbeamercolor{block title}{bg=blue!12,fg=black}
+\setbeamercolor{block body}{bg=blue!3,fg=black}
+\setbeamertemplate{caption}[numbered]
+\setbeamertemplate{navigation symbols}{}
+
+% ----------------------------------------------------------------------------
+% 2. PERMANENT VISUAL SYSTEM -- preserve and reuse
+% ----------------------------------------------------------------------------
+\tikzset{
+  actor/.style={draw, ellipse, minimum height=1.5em, minimum width=3em, align=center},
+  usecase/.style={draw, ellipse, minimum height=2.5em, minimum width=3.2cm, align=center},
+  stage/.style={draw, thick, rounded corners=4pt, minimum width=2.5cm,
+                minimum height=1.25cm, inner sep=5pt, align=center, font=\small\bfseries},
+  component/.style={draw, rounded corners=3pt, minimum width=2.15cm,
+                    minimum height=0.9cm, align=center, font=\scriptsize},
+  datastore/.style={draw, cylinder, shape border rotate=90, aspect=0.28,
+                    minimum width=1.9cm, minimum height=1.05cm, align=center, font=\scriptsize},
+  boundary/.style={draw, dashed, rounded corners=5pt, inner sep=9pt},
+  flow/.style={-{Latex[length=2.5mm]}, thick, draw=gray!75!black},
+  criticalflow/.style={-{Latex[length=2.8mm]}, very thick, draw=red!75!black},
+  note/.style={font=\tiny, text=gray!80!black, align=center},
+  decision/.style={draw, diamond, aspect=2.2, align=center, font=\scriptsize},
+  result/.style={draw, rounded corners=5pt, fill=green!12, minimum width=2.3cm,
+                 minimum height=1cm, align=center, font=\scriptsize\bfseries}
+}
+
+% PERT node: ID/style/position/title/earliest/latest
+\newcommand{\pertnode}[6]{%
+  \node[draw, thick, minimum width=2cm, minimum height=1.15cm,
+        fill=white, inner sep=0pt, outer sep=2pt, #2] (#1) at #3 {};%
+  \node[font=\scriptsize\bfseries, anchor=center]
+        at ([yshift=0.18cm]#1.center) {#4};%
+  \draw[thick] ([yshift=-0.08cm]#1.west) -- ([yshift=-0.08cm]#1.east);%
+  \draw[thick] ([yshift=-0.08cm]#1.center) -- (#1.south);%
+  \node[font=\tiny, anchor=center]
+        at ([xshift=-0.5cm, yshift=-0.36cm]#1.center) {#5};%
+  \node[font=\tiny, anchor=center]
+        at ([xshift=0.5cm, yshift=-0.36cm]#1.center) {#6};%
+}
+
+% Small explanation strip retained from the reference presentation.
+\newcommand{\slidepurpose}[2]{%
+  \vspace*{-0.23cm}
+  \begin{center}
+  {\tiny
+  \setlength{\fboxsep}{3pt}%
+  \setlength{\fboxrule}{0.6pt}%
+  \fcolorbox{black!55}{gray!10}{%
+  \parbox{\dimexpr0.97\linewidth-2\fboxsep-2\fboxrule\relax}{\raggedright
+  \textbf{Rôle :} #1 \hfill \textbf{Étape :} #2}}}
+  \end{center}
+  \vspace{0.03cm}
+}
+
+\newcommand{\defitem}[2]{\textbf{#1}: #2\par\vspace{0.32em}}
+
+% Safe image placeholder: the deck still compiles when an optional asset is absent.
+\newcommand{\placeholdergraphic}[2][0.62\textheight]{%
+  \fbox{\begin{minipage}[c][#1][c]{0.88\linewidth}
+  \centering\small\textbf{Asset placeholder}\\[0.25cm]
+  \texttt{#2}
+  \end{minipage}}
+}
+
+% Figure helper with graceful fallback.
+\newcommand{\solutionfigure}[2]{%
+  \begin{center}
+  \begin{minipage}[c][0.67\textheight][c]{\linewidth}
+  \centering
+  \IfFileExists{#1}{%
+    \includegraphics[width=0.98\linewidth,height=0.61\textheight,keepaspectratio]{#1}%
+  }{\placeholdergraphic[0.51\textheight]{#1}}
+  \end{minipage}
+  \vspace{0.06cm}
+  {\captionsetup{type=figure,font=tiny,justification=centering}
+  \captionof{figure}{#2}%
+  \addcontentsline{lof}{figure}{\protect\numberline{\thefigure}{#2}}%
+  \recordfigureentry{#2}}
+  \end{center}
+}
+
+% TikZ figure helper retained from the reference presentation.
+\newcommand{\tikzsolutionfigure}[2]{%
+  \begin{center}
+  \begin{minipage}[c][0.64\textheight][c]{\linewidth}
+  \centering
+  \begin{adjustbox}{max width=0.96\linewidth, max height=0.62\textheight}
+  #1
+  \end{adjustbox}
+  \end{minipage}
+  \vspace{0.06cm}
+  {\captionsetup{type=figure,font=tiny,justification=centering}
+  \captionof{figure}{#2}%
+  \addcontentsline{lof}{figure}{\protect\numberline{\thefigure}{#2}}%
+  \recordfigureentry{#2}}
+  \end{center}
+}
+
+% Dynamic figure list retained from the reference presentation.
+\renewcommand{\listfigurename}{List of Figures}
+\makeatletter
+\@ifundefined{tf@lof}{\newwrite\tf@lof}{}
+\immediate\openout\tf@lof=\jobname.lof\relax
+\newcommand{\storedfigurelist}{}
+\newcommand{\figurelistentry}[3]{%
+  \g@addto@macro\storedfigurelist{\noindent \textbf{Figure #1.} #2 \dotfill #3\par}%
+}
+\newcommand{\recordfigureentry}[1]{%
+  \protected@write\@auxout{}{\string\figurelistentry{\thefigure}{#1}{\thepage}}%
+}
+\newcommand{\dynamiclistoffigures}{%
+  \begingroup
+  \parindent=0pt
+  \parskip=0.35em
+  \footnotesize
+  \ifx\storedfigurelist\@empty
+    \textit{No figures listed yet.}%
+  \else
+    \storedfigurelist
+  \fi
+  \endgroup
+}
+\makeatother
+
+% ----------------------------------------------------------------------------
+% 3. PRESENTATION VARIABLES -- template values adapted to Datathon Darija
+% ----------------------------------------------------------------------------
+\newcommand{\PresentationTitle}{Datathon Darija --- Banking Incident Extraction Agent}
+\newcommand{\PresentationShortTitle}{Datathon Darija}
+\newcommand{\PresentationSubtitle}{Agent bancaire multilingue : comprendre, dialoguer, agir}
+\newcommand{\PresenterNames}{Mohammed KHELIFI, Hayat Waldi, HANFAOUI Karim}
+\newcommand{\PresentationDate}{5 décembre 2026}
+\newcommand{\PresentationLocation}{Casablanca}
+\newcommand{\SchoolLogoPath}{artefact.png}
+\newif\ifhaspartner
+\haspartnerfalse
+\title[\PresentationShortTitle]{\PresentationTitle}
+\subtitle{\PresentationSubtitle}
+\author[Équipe DS-03]{Mohammed KHELIFI\\Hayat Waldi\\HANFAOUI Karim}
+\institute[Artefact]{Artefact --- Hackathon Data Science 2026 \quad $\vert$ \quad Équipe DS-03}
+\date[05/12/2026]{\PresentationLocation, \PresentationDate}
+% Same position and size as the main logo in the supplied template.
+\titlegraphic{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=north east,xshift=-0.45cm,yshift=-0.35cm] at (current page.north east) {%
+      \includegraphics[height=0.72cm]{\SchoolLogoPath}};
+  \end{tikzpicture}%
+}
+% Short hackathon pitch: avoid repeated table-of-contents interstitials.
+\AtBeginSection[]{}
+\newcommand{\evidence}[1]{\par\vspace{0.08cm}{\tiny\color{gray!80!black}#1\par}}
+\newcommand{\sourcebrief}{Rapport d'exécution de l'équipe, 05/12/2026.}
+\newcommand{\metric}[3]{\begin{minipage}[t]{#1}\centering{\color{blue!65!black}\LARGE\bfseries #2}\par\vspace{0.12cm}{\scriptsize #3}\end{minipage}}
+\newcommand{\bartrack}[4]{% y, value, label, color (units fixed by chart)
+  \fill[gray!13,rounded corners=1pt] (0,#1) rectangle (100,{#1+0.30});
+  \fill[#4,rounded corners=1pt] (0,#1) rectangle (#2,{#1+0.30});
+  \node[anchor=east,font=\scriptsize] at (-2,{#1+0.15}) {#3};
+  \node[anchor=west,font=\scriptsize\bfseries] at (102,{#1+0.15}) {#2\%};
+}
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Ressources du projet --- à vous de tester !}
+  \slidepurpose{Accéder au code, au modèle et à la démonstration}{Accès rapide}
+  \vspace{0.25cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.31\textwidth}
+      \centering
+      {\large\bfseries\color{blue!65!black}GitHub}\par\vspace{0.12cm}
+      \href{https://github.com/carteeeltheboss/hackathonArtefact}{\includegraphics[width=3.05cm]{github.png}}\par\vspace{0.12cm}
+      {\small\textbf{Code source}}\par
+      {\scriptsize Architecture, agent et tests}
+    \end{column}
+    \begin{column}{.31\textwidth}
+      \centering
+      {\large\bfseries\color{blue!65!black}Hugging Face}\par\vspace{0.12cm}
+      \href{https://huggingface.co/carteeeltheboss/qwen2.5-7b-darija-banking-lora}{\includegraphics[width=3.05cm]{huggingface.png}}\par\vspace{0.12cm}
+      {\small\textbf{Modèle fine-tuné}}\par
+      {\scriptsize Adaptateur LoRA et métriques}
+    \end{column}
+    \begin{column}{.31\textwidth}
+      \centering
+      {\large\bfseries\color{blue!65!black}Démo interactive}\par\vspace{0.12cm}
+      \href{https://bwldm-35-205-142-52.run.pinggy-free.link/}{\includegraphics[width=3.05cm]{demo.png}}\par\vspace{0.12cm}
+      {\small\textbf{Tester notre agent}}\par
+      {\scriptsize Interface de dialogue bancaire}
+    \end{column}
+  \end{columns}
+  \vspace{0.35cm}
+  \begin{block}{Essayez notre solution}
+    \centering\small Scannez un QR code ou cliquez dessus dans le PDF pour ouvrir la ressource.
+  \end{block}
+\end{frame}
+
+
+\section{Introduction et problématique}
+\begin{frame}{Introduction --- du message client à l'action bancaire}
+  \slidepurpose{Transformer une déclaration libre en un dossier exploitable}{Cadrage}
+  \begin{center}
+    \begin{tikzpicture}[node distance=.65cm]
+      \node[stage,fill=blue!12,minimum width=3.5cm] (a) {1. Comprendre\\{\scriptsize Extraire 8 champs}};
+      \node[stage,fill=violet!12,minimum width=3.5cm,right=of a] (b) {2. Dialoguer\\{\scriptsize Compléter le dossier}};
+      \node[stage,fill=green!14,minimum width=3.5cm,right=of b] (c) {3. Agir\\{\scriptsize Vérifier puis exécuter}};
+      \draw[flow] (a)--(b); \draw[flow] (b)--(c);
+      \node[note,below=.28cm of a,text width=3.3cm] {Darija, arabizi, français\\JSON conforme au schéma};
+      \node[note,below=.28cm of b,text width=3.3cm] {Mémoire, corrections\\Une question à la fois};
+      \node[note,below=.28cm of c,text width=3.3cm] {Carte, ticket, conseiller\\Back-office simulé};
+    \end{tikzpicture}
+  \end{center}
+  \vspace{0.3cm}
+  \begin{block}{Exemple : un incident déclaré en arabizi}
+    \small \textit{« salam, tsr9at liya la carte lbare7 »}\quad $\longrightarrow$\quad
+    \texttt{stolen\_card}, date relative résolue, informations manquantes à demander.
+  \end{block}
+  \evidence{Les trois niveaux sont implémentés et exercés (CLI, évaluation batch, interface web). \sourcebrief}
+\end{frame}
+
+\begin{frame}{Problématique --- comprendre sans inventer}
+  \slidepurpose{Identifier les difficultés linguistiques et les contraintes de sécurité}{Cadrage}
+  \begin{alertblock}{Question centrale}
+    Comment extraire des informations fiables d'un dialogue bancaire multilingue, malgré les ambiguïtés, puis agir sans déléguer l'autorisation au modèle ?
+  \end{alertblock}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.48\textwidth}
+      \begin{block}{Difficultés NLP}
+        \small
+        \defitem{Variantes}{\texttt{lbare7}, typos, mélange de langues.}
+        \defitem{Chiffres}{Montants et téléphones en toutes lettres.}
+        \defitem{Contexte}{Corrections, dates relatives, chiffres distracteurs.}
+      \end{block}
+    \end{column}
+    \begin{column}{.48\textwidth}
+      \begin{block}{Contrat métier}
+        \small
+        \defitem{8 champs}{Nom, CIN, téléphone, type, date, montant, suffixe carte, ville.}
+        \defitem{5 incidents}{Perte, vol, carte avalée, débit inconnu, virement échoué.}
+        \defitem{Règle}{Valeur absente = \texttt{null} ; aucun acte sans vérification.}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Analyse des données --- où concentrer les efforts ?}
+  \slidepurpose{Transformer l'EDA en décisions d'implémentation}{Analyse}
+  \begin{center}
+    \metric{.29\linewidth}{2\,500}{Conversations train}\hfill
+    \metric{.29\linewidth}{250}{Conversations dev officiel}\hfill
+    \metric{.29\linewidth}{34}{Cas indépendants de l'équipe}
+  \end{center}
+  \vspace{0.2cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.49\textwidth}
+      \centering\small\textbf{Langues du train}\par\vspace{.16cm}
+      \begin{tikzpicture}[x=.0036cm,y=.65cm]
+        \foreach \y/\v/\lab/\col in {2/1264/Arabe/blue!65!black,1/604/Arabizi/violet!70!black,0/632/Français/teal!65!black}{
+          \fill[gray!13] (0,\y) rectangle (1350,{\y+.45});
+          \fill[\col] (0,\y) rectangle (\v,{\y+.45});
+          \node[anchor=east,font=\scriptsize] at (-35,{\y+.22}) {\lab};
+          \node[anchor=west,font=\scriptsize\bfseries] at (1380,{\y+.22}) {\v};
+        }
+      \end{tikzpicture}
+      \par\vspace{.20cm}\scriptsize Un modèle doit couvrir les trois formes d'écriture.
+    \end{column}
+    \begin{column}{.48\textwidth}
+      \centering\small\textbf{Cas difficiles dans le train}\par\vspace{.16cm}
+      \begin{tikzpicture}[x=.0074cm,y=.53cm]
+        \foreach \y/\v/\lab in {3/427/Corrections,2/209/Distracteurs,1/194/Chiffres parlés,0/184/Montants parlés}{
+          \fill[gray!13] (0,\y) rectangle (450,{\y+.43});
+          \fill[orange!78!black] (0,\y) rectangle (\v,{\y+.43});
+          \node[anchor=east,font=\scriptsize] at (-9,{\y+.21}) {\lab};
+          \node[anchor=west,font=\scriptsize\bfseries] at (460,{\y+.21}) {\v};
+        }
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+  \vspace{.18cm}
+  \begin{block}{Décisions issues de l'EDA}
+    \small 948 dossiers incomplets $\Rightarrow$ calcul déterministe des champs manquants. Données synthétiques $\Rightarrow$ évaluer sur des formulations nouvelles, pas uniquement sur dev.
+  \end{block}
+  \evidence{Source : DATASET\_CARD.md et rapport d'exécution. Les 34 cas ne sont pas le test caché officiel.}
+\end{frame}
+
+\section{Première conception : règles seules}
+\begin{frame}{Première conception --- des règles écrites à partir du train}
+  \slidepurpose{Construire une base déterministe, explicable et mesurable avant tout modèle}{Conception}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.55\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=.2cm,
+          st/.style={component,minimum width=7.6cm,text width=7.3cm,minimum height=.55cm,align=left,font=\scriptsize}]
+        \node[st,fill=red!6] (n) {\textbf{1. Nettoyage} : chiffres arabes $\to$ ASCII, phrases d'injection supprimées, corrections appliquées, chiffres CIN / téléphone / carte masqués};
+        \node[st,fill=blue!10,below=of n] (d) {\textbf{2. Huit détecteurs} : regex + lexiques darija, arabizi, français ; la dernière mention gagne};
+        \node[st,fill=orange!12,below=of d] (v) {\textbf{3. Validation} : \texttt{banking\_schema} officiel, champs applicables par type};
+        \node[st,fill=green!12,below=of v] (o) {\textbf{4. Sortie} : 8 champs + statut + champs manquants};
+        \draw[flow] (n)--(d); \draw[flow] (d)--(v); \draw[flow] (v)--(o);
+      \end{tikzpicture}
+      \par\vspace{.15cm}
+      {\scriptsize 5 types $\times$ 20--31 mots-clés $\cdot$ 355 mots-nombres $\cdot$ 35 graphies de villes $\cdot$ 21 motifs d'injection $\cdot$ $\approx$\,760 lignes Python\par}
+      \vspace{.15cm}
+      {\scriptsize\textbf{Exemple} (aujourd'hui = 05/12/2026) :\\ \texttt{tsr9at liya la carte lbare7 f Casa}\\ $\to$ \texttt{stolen\_card} $\cdot$ \texttt{2026-12-04} $\cdot$ \texttt{Casablanca}\par}
+    \end{column}
+    \begin{column}{.42\textwidth}
+      \begin{block}{Pourquoi commencer par des règles ?}
+        \scriptsize
+        \defitem{Données synthétiques}{les mêmes formulations reviennent (EDA).}
+        \defitem{Zéro invention}{20 points du score pénalisent l'hallucination.}
+        \defitem{Explicable}{chaque valeur vient d'un motif lisible.}
+        \defitem{Rapide}{250 conversations en 0,2 s, sans GPU.}
+        \defitem{Référence}{mesurer ce que chaque modèle ajoute vraiment.}
+      \end{block}
+      \vspace{.1cm}
+      \centering
+      \metric{.31\linewidth}{100}{train (2\,500)}\hfill
+      \metric{.31\linewidth}{100}{dev (250)}\hfill
+      \metric{.31\linewidth}{88,34}{inédit (34)}
+    \end{column}
+  \end{columns}
+  \evidence{agent/rules.py, numbers.py, dates.py ; score officiel evaluate.py.}
+\end{frame}
+
+\begin{frame}{Limites des règles --- 12 cas inédits sur 34 en erreur}
+  \slidepurpose{Identifier ce que des règles écrites à la main ne peuvent pas couvrir}{Analyse}
+  \centering\scriptsize
+  \renewcommand{\arraystretch}{1.35}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{3.7cm}}
+    \textbf{Famille} & \textbf{Le client écrit} & \textbf{Règles seules}\\\hline
+    Nouveau verbe d'incident (6) & « mchat liya la carte w ma bqitch kanl9aha » ; « je ne retrouve plus ma carte » ; « l machine \dots{} klat liya la carte » & type non détecté $\to$ question inutile\\\hline
+    Nouvelle façon de donner la carte (3) & « carte qui finit par 6060 » ; « la carte kat3ta b 3344 » & carte manquante\\\hline
+    Montant distracteur (2) & « virement de 3 000 DH \dots{} Mon salaire est de 8000 DH » & 8000 retenu au lieu de 3000\\\hline
+    Nom sans « smiti » (2) & « C'est Samir Bennis à l'appareil » & nom manquant\\\hline
+    Faux incident (1) & question sur les frais d'un virement vers l'étranger & classé \texttt{failed\_transfer} au lieu de hors périmètre\\
+  \end{tabular}
+  \vspace{.2cm}
+  \begin{alertblock}{Conclusion}
+    \small Une règle ne reconnaît que ce qu'on y a écrit. Il faut un modèle qui comprend le sens --- mais encadré : il copie des extraits, le code vérifie et décide.
+  \end{alertblock}
+  \evidence{tools/errors.py sur les 34 cas inédits, règles seules ; un même cas peut relever de deux familles.}
+\end{frame}
+
+\section{Architecture proposée}
+\begin{frame}{Architecture proposée --- extraction hybride}
+  \slidepurpose{Exploiter les règles quand elles suffisent et le LLM quand elles échouent}{Conception}
+  \centering
+  \begin{adjustbox}{max width=.98\linewidth,max totalheight=.48\textheight}
+    \begin{tikzpicture}[x=1cm,y=1cm,
+        comp/.style={component,minimum height=.78cm,text width=2.55cm},
+        s/.style={font=\tiny,fill=white,inner sep=1.3pt,align=center}]
+      \node[comp,fill=blue!12] (input) at (0,1.6) {Message client\\+ historique + today};
+      \node[comp,fill=blue!12] (rules) at (3.25,1.6) {RuleExtractor\\regex, dates, nombres};
+      \node[decision,fill=orange!14,aspect=1.8,inner sep=1pt] (test) at (6.35,1.6) {Assez\\d'infos ?};
+      \node[comp,fill=green!12] (valid) at (9.6,1.6) {Fusion + validation\\schéma officiel};
+      \node[comp,fill=violet!13] (rag) at (3.25,-.35) {RAG : TF-IDF 2--5\\jusqu'à 4 exemples};
+      \node[comp,fill=violet!13] (llm) at (6.35,-.35) {Qwen2.5-7B\\NF4, LoRA optionnel};
+      \node[comp,fill=orange!12] (ground) at (9.6,-.35) {Ancrage des valeurs\\dans le texte client};
+      \node[datastore,fill=teal!12,minimum width=2.1cm] (data) at (3.25,-2.05) {Train indexé\\2\,499 exemples};
+      \node[result,minimum width=2.75cm] (json) at (12.75,1.6) {JSON structuré\\status + missing};
+      \draw[flow] (input)--(rules); \draw[flow] (rules)--(test); \draw[flow] (test)--node[s,above]{oui}(valid);
+      \draw[flow] (test)--node[s,right]{non}(llm); \draw[flow] (input.south) |- (rag.west);
+      \draw[flow] (data)--(rag); \draw[flow] (rag)--(llm); \draw[flow] (llm)--(ground); \draw[flow] (ground)--(valid);
+      \draw[flow] (valid)--(json);
+      \node[boundary,fit=(rag)(data)(llm)(ground),label={[font=\tiny\bfseries]below:Appel LLM conditionnel et récupération sur train uniquement}] {};
+    \end{tikzpicture}
+  \end{adjustbox}
+  \par\vspace{.05cm}
+  \begin{block}{Principe de conception}
+    \small Le LLM reconnaît le périmètre et copie des extraits ; Python vérifie leur présence et applique le contrat métier. Le LLM peut aussi intervenir dans la classification du périmètre.
+  \end{block}
+  \evidence{Architecture implémentée : RuleExtractor, HybridExtractor, rag.py, déclaration. \sourcebrief}
+\end{frame}
+
+\begin{frame}{LangGraph --- un passage du graphe = un message client}
+  \slidepurpose{Montrer les 14 nœuds, le routage et la boucle politique $\rightleftarrows$ outils}{Conception}
+  \centering
+  \begin{adjustbox}{max width=.99\linewidth,max totalheight=.60\textheight}
+  \begin{tikzpicture}[x=1cm,y=1cm,
+    gn/.style={rounded corners=4pt,minimum width=1.95cm,minimum height=.74cm,fill=blue!65!black,
+               text=white,font=\ttfamily\bfseries\small,inner sep=2pt},
+    term/.style={gn,fill=gray!55!black,minimum width=1.3cm,font=\sffamily\bfseries\scriptsize},
+    pol/.style={gn,fill=orange!75,text=black},
+    tool/.style={gn,fill=green!45!black,minimum width=3.0cm,minimum height=.5cm,font=\ttfamily\bfseries\scriptsize},
+    rep/.style={gn,minimum width=1.8cm,minimum height=.56cm,font=\ttfamily\bfseries\scriptsize},
+    lbl/.style={font=\scriptsize,text=gray!30!black,align=left}]
+    % main line: understand, then decide
+    \node[term] (s) at (0.75,4.1) {START};
+    \node[gn] (i) at (2.95,4.1) {ingest};
+    \node[gn] (g) at (5.35,4.1) {guard};
+    \node[gn] (x) at (7.75,4.1) {extract};
+    \node[pol] (p) at (10.15,4.1) {policy};
+    \draw[flow] (s)--(i); \draw[flow] (i)--(g);
+    \draw[flow] (g)--(x); \node[lbl] at (6.55,4.68) {incident}; \draw[flow] (x)--(p);
+    % bank tools: act, then go back to policy
+    \fill[green!9,rounded corners=5pt] (12.35,2.55) rectangle (15.55,5.45);
+    \node[anchor=west,font=\scriptsize\bfseries,text=green!40!black] at (12.5,5.2) {Outils bancaires : agir};
+    \node[tool] at (13.95,4.7) {verify\_customer};
+    \node[tool] at (13.95,4.1) {block\_card};
+    \node[tool] at (13.95,3.5) {create\_ticket};
+    \node[tool] at (13.95,2.9) {escalate};
+    \draw[flow,draw=green!45!black] (11.13,4.25)--(12.35,4.25);
+    \draw[flow,draw=green!45!black] (12.35,3.95)--(11.13,3.95);
+    \node[font=\tiny,text=green!40!black,align=center,anchor=north] at (11.72,3.68) {puis décide\\à nouveau};
+    % reply nodes: say one thing, end the turn
+    \fill[blue!7,rounded corners=5pt] (0.1,0.25) rectangle (12.0,1.7);
+    \node[anchor=west,font=\scriptsize\bfseries,text=blue!65!black] at (0.25,1.45) {Nœuds de réponse : une phrase, puis fin du tour};
+    \node[rep] at (1.15,.78) {ask\_one};
+    \node[rep] at (3.10,.78) {ask\_recheck};
+    \node[rep] at (5.05,.78) {confirm};
+    \node[rep] at (7.00,.78) {handoff};
+    \node[rep] at (8.95,.78) {refuse};
+    \node[rep] at (10.90,.78) {welcome};
+    \node[term] (z) at (13.6,.98) {END};
+    \draw[flow] (12.0,.98)--(z.west);
+    \draw[flow] (g.south)--(5.35,1.7);
+    \node[lbl,anchor=west] at (5.5,2.75) {salutation $\to$ \texttt{welcome}\\hors périmètre $\to$ \texttt{refuse}\\question en cours $\to$ \texttt{policy}};
+    \draw[flow,draw=orange!80!black] (p.south)--(10.15,1.7);
+    \node[lbl,anchor=west] at (10.42,2.45) {ask $\cdot$ recheck\\confirm $\cdot$ handoff};
+  \end{tikzpicture}
+  \end{adjustbox}
+  \par\vspace{.12cm}\small\textbf{MemorySaver} garde tout l'état entre deux messages (un fil par conversation).
+  \textbf{recursion\_limit 25} coupe toute boucle \texttt{policy} $\rightleftarrows$ outils.
+  \evidence{Graphe réel : agent/graph.py (StateGraph, 14 nœuds) ; décisions : agent/policy.py.}
+\end{frame}
+
+\begin{frame}{LangGraph --- rôle de chaque nœud}
+  \slidepurpose{Comprendre, décider, agir : trois familles de nœuds}{Conception}
+  \centering
+  \begin{adjustbox}{max width=.99\linewidth,max totalheight=.80\textheight}
+  \begin{tikzpicture}[x=1cm,y=1cm,
+    hd/.style={rounded corners=4pt,minimum width=4.6cm,minimum height=.6cm,font=\bfseries\small,text=white},
+    cd/.style={rounded corners=4pt,fill=blue!5,text width=4.18cm,inner sep=6pt,align=left,
+               font=\scriptsize,anchor=north,minimum height=1.75cm},
+    nm/.style={font=\ttfamily\bfseries}]
+    \node[hd,fill=blue!65!black] at (0,0) {Comprendre};
+    \node[hd,fill=orange!75,text=black] at (4.9,0) {Décider};
+    \node[hd,fill=green!45!black] at (9.8,0) {Agir et répondre};
+    % understand
+    \node[cd] (c1) at (0,-.45) {{\ttfamily\bfseries\color{blue!65!black}ingest}\\Compte le tour, détecte la langue (ar / arabizi / fr, gardée pour toute la conversation), démarre un dossier vide au premier tour.};
+    \node[cd,below=.15cm of c1] (c2) {{\ttfamily\bfseries\color{blue!65!black}guard}\\Périmètre du message : incident, hors périmètre, bavardage, salutation. « salam » seul reçoit un accueil, pas un refus.};
+    \node[cd,below=.15cm of c2] (c3) {{\ttfamily\bfseries\color{blue!65!black}extract}\\Règles + LLM $\to$ valeurs brutes $\to$ validées par le \texttt{banking\_schema} officiel $\to$ fusion, la dernière valeur gagne. Une valeur du LLM ne remplace jamais une valeur connue.};
+    % decide
+    \node[cd,minimum height=5.55cm] (d1) at (4.9,-.45) {{\ttfamily\bfseries\color{orange!60!black}policy}\\Appelle \texttt{decide(state)} : fonction pure, sans effet de bord. La première règle qui s'applique gagne et renvoie UN nom d'action ; le routeur suit ce nom.\\[5pt]
+      \textbf{Ordre des règles}\\vérifier $\to$ re-vérifier une fois $\to$ humain $\to$ bloquer $\to$ demander UNE info $\to$ ticket $\to$ humain si $>$ 10\,000 MAD $\to$ terminé\\[5pt]
+      \textbf{Actions possibles}\\verify $\cdot$ recheck $\cdot$ block $\cdot$ ask $\cdot$ ticket $\cdot$ escalate\_identity $\cdot$ escalate\_ticket $\cdot$ escalate\_amount $\cdot$ handed\_off $\cdot$ done};
+    % act and reply
+    \node[cd,minimum height=3.1cm] (a1) at (9.8,-.45) {{\ttfamily\bfseries\color{green!40!black}4 nœuds outils}\\\texttt{verify\_customer}, \texttt{block\_card}, \texttt{create\_ticket}, \texttt{escalate}. Chacun appelle le back-office simulé puis revient à \texttt{policy}.};
+    \node[cd,minimum height=3.1cm,below=.15cm of a1] (a2) {{\ttfamily\bfseries\color{green!40!black}6 nœuds de réponse}\\\texttt{ask\_one}, \texttt{ask\_recheck}, \texttt{confirm}, \texttt{handoff}, \texttt{refuse}, \texttt{welcome}. Chacun écrit la réponse dans la langue du client et termine le tour.};
+  \end{tikzpicture}
+  \end{adjustbox}
+\end{frame}
+
+\begin{frame}{Sécurité --- l'IA lit, le code décide et agit}
+  \slidepurpose{Démontrer la séparation entre extraction et autorisation}{Implémentation}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.55\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=.35cm,
+          sec/.style={component,minimum width=6.0cm,minimum height=.75cm,text width=5.6cm}]
+        \node[sec,fill=red!7] (msg) {Message non fiable (injection possible)};
+        \node[sec,fill=blue!12,below=of msg] (ext) {Extraction + ancrage + validation};
+        \node[sec,fill=orange!13,below=of ext] (ver) {CIN trouvé + nom OU téléphone concordant\\+ carte au dossier si applicable};
+        \node[sec,fill=green!13,below=of ver] (act) {Politique Python : autorise l'action simulée};
+        \draw[flow] (msg)--(ext);\draw[flow] (ext)--(ver);\draw[flow] (ver)--(act);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{.42\textwidth}
+      \begin{block}{Actions autorisées}
+        \scriptsize
+        \defitem{Blocage anticipé}{Perte, vol, débit inconnu. Pas de blocage si carte avalée.}
+        \defitem{Ticket}{Dossier complet et vérifié.}
+        \defitem{Escalade}{Échec persistant de vérification, ticket rejeté ou montant $>10\,000$ MAD après ticket.}
+      \end{block}
+    \end{column}
+  \end{columns}
+  \vspace{.05cm}
+  \begin{alertblock}{Frontière de confiance}
+    \small Le LLM ne dispose d'aucune interface d'appel des outils. Les tests d'injection sont partiels ; la résistance exhaustive n'est pas démontrée.
+  \end{alertblock}
+\end{frame}
+
+\section{Justification du modèle et benchmarking}
+\begin{frame}{Démarche --- quatre étapes, chacune mesurée}
+  \slidepurpose{Ajouter de la complexité seulement quand une mesure le justifie}{Démarche}
+  \centering
+  \begin{adjustbox}{max width=.99\linewidth,max totalheight=.66\textheight}
+  \begin{tikzpicture}[x=1cm,y=1cm,
+    stp/.style={stage,minimum width=3.4cm,text width=3.2cm,minimum height=1.1cm,font=\small\bfseries},
+    res/.style={rounded corners=3pt,fill=gray!8,text width=3.2cm,inner sep=5pt,align=left,
+                font=\scriptsize,anchor=north,minimum height=2.9cm},
+    why/.style={rounded corners=3pt,draw=gray!45,dashed,text width=3.2cm,inner sep=4pt,align=left,
+                font=\tiny,anchor=north,minimum height=.95cm}]
+    \node[stp,fill=blue!12] (a) at (0,0) {1. Règles seules};
+    \node[stp,fill=violet!12] (b) at (3.95,0) {2. + LLM\\{\scriptsize\mdseries 4 exemples fixes}};
+    \node[stp,fill=orange!14] (c) at (7.9,0) {3. + RAG\\{\scriptsize\mdseries exemples dynamiques}};
+    \node[stp,fill=green!14] (d) at (11.85,0) {4. + Fine-tuning\\{\scriptsize\mdseries QLoRA, Qwen 7B}};
+    \draw[flow] (a)--(b); \draw[flow] (b)--(c); \draw[flow] (c)--(d);
+    \node[res] at (0,-.8) {\textbf{Dev 100} (250)\\\textbf{Inédit 88,34} (34)\\[4pt]Précis, explicable, sans GPU, aucune invention.};
+    \node[res] at (3.95,-.8) {\textbf{Inédit 99,4}\\\textbf{Modèle seul 89,9}\\{\tiny Qwen2.5-3B, 125 lignes dev}\\[4pt]Le LLM ne remplit que les champs vides ; chaque extrait est vérifié.};
+    \node[res,fill=orange!8] at (7.9,-.8) {\textbf{Modèle seul 94,5} (+4,6)\\\textbf{Inédit 99,1} (3B) / \textbf{100} (7B)\\[4pt]Mêmes règles, meilleurs exemples : \textbf{pipeline retenu}.};
+    \node[res] at (11.85,-.8) {\textbf{Modèle seul 78,79 $\to$ 94,35}\\{\tiny 7B, 30 lignes dev, JSON direct}\\\textbf{Hybride : 100 = 100}\\{\tiny 22 lignes dev, avec et sans LoRA}\\[4pt]Gain net seul, pas encore prouvé dans l'hybride.};
+    \node[font=\scriptsize\bfseries,anchor=west] at (-1.7,-3.95) {Pourquoi l'étape suivante ?};
+    \node[why] at (0,-4.25) {Les formulations nouvelles cassent les motifs (88,34).};
+    \node[why] at (3.95,-4.25) {Exemples fixes parfois éloignés du message du client.};
+    \node[why] at (7.9,-4.25) {Exigence RAG ou fine-tuning : tester aussi la spécialisation du modèle.};
+    \node[why] at (11.85,-4.25) {À valider : hybride inédit et test caché.};
+  \end{tikzpicture}
+  \end{adjustbox}
+  \evidence{Scores officiels evaluate.py. Les sous-ensembles diffèrent selon l'étape (indiqués en petit) : comparer les tendances, pas les décimales.}
+\end{frame}
+
+\begin{frame}{RAG --- des exemples choisis pour chaque message}
+  \slidepurpose{Améliorer le modèle sans entraînement : few-shot dynamique}{Expérimentation}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.56\textwidth}
+      \centering
+      \begin{tikzpicture}[x=1cm,y=1cm,
+          c/.style={component,minimum width=1.85cm,text width=1.75cm,minimum height=.95cm,font=\tiny}]
+        \node[font=\scriptsize\bfseries,anchor=west] at (-.3,0) {Hors ligne (une fois)};
+        \node[datastore,fill=teal!12,minimum width=1.7cm] (tr) at (0.7,-1.0) {train\\2\,500};
+        \node[c,fill=violet!12] (se) at (3.2,-1.0) {\texttt{span\_example}\\valeur $\to$ extrait};
+        \node[datastore,fill=teal!12,minimum width=1.7cm] (ix) at (5.7,-1.0) {index\\2\,499};
+        \draw[flow] (tr)--(se); \draw[flow] (se)--(ix);
+        \node[font=\scriptsize\bfseries,anchor=west] at (-.3,-2.1) {À chaque appel du LLM};
+        \node[c,fill=blue!10] (cv) at (0.7,-3.1) {conversation\\du client};
+        \node[c,fill=orange!12] (tf) at (2.85,-3.1) {TF-IDF\\caractères 2--5};
+        \node[c,fill=orange!12] (tp) at (5.0,-3.1) {top 4,\\un par type};
+        \node[c,fill=green!12] (pr) at (7.15,-3.1) {prompt :\\2 fixes + 4};
+        \draw[flow] (cv)--(tf); \draw[flow] (tf)--(tp); \draw[flow] (tp)--(pr);
+        \draw[flow,dashed] (ix.south) -- (tf.north east);
+      \end{tikzpicture}
+      \par\vspace{.25cm}
+      {\raggedright\scriptsize\textbf{Exemple du train :} la valeur \texttt{15000} devient l'extrait à copier «~khmstachar~alf~». Le modèle copie, le code calcule.\par}
+    \end{column}
+    \begin{column}{.41\textwidth}
+      \begin{block}{Choix mesurés}
+        \scriptsize
+        \defitem{TF-IDF caractères}{meilleur que les embeddings multilingues : \texttt{tsr9at}, \texttt{tsera9at}, \texttt{tsre9at} partagent des morceaux.}
+        \defitem{Un exemple par type}{sinon le modèle recopie l'étiquette des voisins : inédit 98,0 $\to$ 99,1.}
+        \defitem{Extraits, pas valeurs}{aucun calcul ni formatage par le modèle.}
+      \end{block}
+      \centering
+      \metric{.95\linewidth}{89,9 $\to$ 94,5}{Modèle seul, 125 lignes dev (Qwen2.5-3B)}
+    \end{column}
+  \end{columns}
+  \evidence{agent/rag.py, tools/build\_rag\_index.py. Index construit sur train uniquement : dev et cas inédits ne sont jamais montrés au modèle.}
+\end{frame}
+
+\begin{frame}{Benchmark --- pourquoi combiner règles, RAG et Qwen ?}
+  \slidepurpose{Comparer des configurations sur des ensembles strictement identiques}{Validation}
+  \centering
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.49\textwidth}
+      \centering\small\textbf{Dev officiel complet (250)}\par
+      \vspace{.14cm}
+      \begin{tikzpicture}[x=.040cm,y=1cm]
+        \fill[gray!13] (0,0) rectangle (100,.42);
+        \fill[blue!60!black] (0,0) rectangle (100,.42);
+        \node[anchor=west,font=\scriptsize] at (0,.69) {Règles seules};
+        \node[anchor=east,font=\scriptsize\bfseries,text=white] at (98,.21) {100,00};
+      \end{tikzpicture}
+      \par\vspace{.18cm}\small Un score parfait sur dev ne suffit pas à prouver la généralisation.
+    \end{column}
+    \begin{column}{.49\textwidth}
+      \centering\small\textbf{Test inédit de l'équipe (34)}\par
+      \vspace{.14cm}
+      \begin{tikzpicture}[x=.043cm,y=1cm]
+        \foreach \y/\v/\lab/\txt/\col in {1/88.34/{Règles seules}/{88,34}/blue!60!black,0/100/{Règles + Qwen original + RAG}/{100,00}/green!55!black}{
+          \fill[gray!13] (0,\y) rectangle (100,{\y+.40});
+          \fill[\col] (0,\y) rectangle (\v,{\y+.40});
+          \node[anchor=west,font=\scriptsize] at (0,{\y+.64}) {\lab};
+          \node[anchor=east,font=\scriptsize\bfseries,text=white] at ({\v-2},{\y+.20}) {\txt};
+        }
+      \end{tikzpicture}
+      \par\vspace{.1cm}{\color{green!45!black}\large\bfseries +11,66 points}\par
+      \scriptsize 22 appels LLM sur 34 exemples ; 192,59 s au total.
+    \end{column}
+  \end{columns}
+  \vspace{.3cm}
+  \begin{block}{Score officiel / 100}
+    \centering\small $45\%\times\mathrm{Acc}_{champs}+20\%\times(1-\mathrm{Halluc.})+15\%\times\mathrm{Acc}_{statut}+20\%\times F1_{missing}$
+  \end{block}
+  \evidence{Mesures issues des rapports sauvegardés sur la VM. Dev et test inédit ne sont pas comparés comme s'ils étaient identiques.}
+\end{frame}
+
+\begin{frame}{Fine-tuning --- le modèle apprend notre tâche}
+  \slidepurpose{Mesurer l'effet propre de QLoRA, indépendamment des règles linguistiques et du RAG}{Expérimentation}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.44\textwidth}
+      \centering
+      \begin{tikzpicture}[x=.8cm,y=.021cm]
+        \foreach \y in {0,20,40,60,80,100}{\draw[gray!25] (-.5,\y)--(3.5,\y);\node[font=\tiny,anchor=east] at (-.55,\y) {\y};}
+        \fill[blue!65!black] (.15,0) rectangle (1.35,78.79);
+        \fill[green!55!black] (1.85,0) rectangle (3.05,94.35);
+        \node[above,font=\small\bfseries] at (.75,78.79) {78,79};
+        \node[above,font=\small\bfseries] at (2.45,94.35) {94,35};
+        \node[below,font=\scriptsize,align=center] at (.75,0) {Qwen\\original};
+        \node[below,font=\scriptsize,align=center] at (2.45,0) {Qwen\\fine-tuné};
+      \end{tikzpicture}
+      \par\vspace{.04cm}{\large\bfseries\color{green!45!black}+15,56 points}\par
+      \scriptsize Dev figé : 30 cas (dont 9 arabizi).
+    \end{column}
+    \begin{column}{.54\textwidth}
+      \small\textbf{Précision des champs par langue}\par\vspace{.1cm}
+      \centering
+      \begin{tikzpicture}[x=.047cm,y=.56cm]
+        \foreach \y/\a/\b/\lab/\ta/\tb in {2/84.29/97.14/Arabe/{84,29}/{97,14},1/44.90/77.55/Arabizi/{44,90}/{77,55},0/97.67/100/Français/{97,67}/{100}}{
+          \fill[gray!12] (0,\y) rectangle (100,{\y+.59});
+          \fill[blue!65!black] (0,{\y+.31}) rectangle (\a,{\y+.56});
+          \fill[green!55!black] (0,\y) rectangle (\b,{\y+.25});
+          \node[anchor=east,font=\scriptsize] at (-2,{\y+.28}) {\lab};
+          \node[anchor=west,font=\tiny] at (102,{\y+.435}) {\ta\%};
+          \node[anchor=west,font=\tiny] at (102,{\y+.125}) {\tb\%};
+        }
+      \end{tikzpicture}
+      \par\vspace{.15cm}
+      {\scriptsize\textcolor{blue!65!black}{\rule{.35cm}{4pt}} Original\hspace{.4cm}\textcolor{green!55!black}{\rule{.35cm}{4pt}} Fine-tuné}
+      \par\vspace{.15cm}\small\textbf{Arabizi : +32,65 points de précision.}
+    \end{column}
+  \end{columns}
+  \vspace{.15cm}
+  \begin{block}{Autres résultats sur les mêmes 30 exemples}
+    \scriptsize Champs : 75,93 $\to$ 91,98\% ; F1 manquants : 76,92 $\to$ 92,31\% ; statut : 80 $\to$ 96,67\%.\\Hallucinations : 13,79 $\to$ 0\% observé ; exact match : 43,33 $\to$ 73,33\% ; génération : 3,32 $\to$ 3,92 s/ex.
+  \end{block}
+  \evidence{Comparaison avant/après sauvegardée ; modèle seul + validation. Généralisation réelle non démontrée.}
+\end{frame}
+
+\begin{frame}{QLoRA --- spécialisation sous contrainte de calcul}
+  \slidepurpose{Expliquer le gain du modèle et la reproductibilité de l'expérience}{Expérimentation}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.49\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=.3cm]
+        \node[stage,fill=blue!12,minimum width=5.5cm,minimum height=1.0cm] (base) {Qwen2.5-7B-Instruct\\{\scriptsize Poids gelés, NF4 (4 bits)}};
+        \node[stage,fill=violet!12,minimum width=5.5cm,minimum height=1.0cm,below=of base] (lora) {Adaptateur LoRA\\{\scriptsize Rang 16, alpha 32, FP16}};
+        \node[result,minimum width=5.5cm,below=of lora] (save) {40,37 M paramètres entraînables\\{\scriptsize 0,5273\% du modèle (PEFT)}};
+        \draw[flow] (base)--(lora);\draw[flow] (lora)--(save);
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{.49\textwidth}
+      \centering\small\textbf{Loss moyenne par intervalle}\par\vspace{.08cm}
+      \begin{tikzpicture}[x=.037cm,y=16cm]
+        \foreach \y/\lab in {0/0,.05/{0,05},.10/{0,10},.15/{0,15}}{\draw[gray!25] (0,\y)--(128,\y);\node[anchor=east,font=\tiny] at (-3,\y) {\lab};}
+        \draw[gray!70] (0,0)--(128,0);
+        \draw[very thick,blue!65!black] (5,.14177)--(18,.06006)--(38,.04728)--(63,.03426)--(88,.02975)--(113,.02482);
+        \foreach \x/\y in {5/.14177,18/.06006,38/.04728,63/.03426,88/.02975,113/.02482}{\fill[blue!65!black] (\x,\y) circle[radius=1.65pt];}
+        \foreach \x in {0,25,50,75,100,125}{\node[below,font=\tiny] at (\x,0){\x};}
+        \node[below,font=\tiny] at (64,-.012) {Étapes d'optimisation};
+      \end{tikzpicture}
+      \par\vspace{.18cm}\scriptsize Loss finale : 0,01682 ; gradients finis.
+    \end{column}
+  \end{columns}
+  \vspace{.12cm}
+  \begin{block}{Configuration réelle}
+    \scriptsize 500 exemples, 1 époque, batch 1, accumulation 4, 125 mises à jour ; AdamW8bit, LR $2\times10^{-4}$. Loss sur la réponse JSON uniquement ; 325--492 tokens, aucune troncature.
+  \end{block}
+  \evidence{La baisse de loss indique l'apprentissage du contrat ; elle ne garantit pas la précision sur des formulations nouvelles.}
+\end{frame}
+
+\begin{frame}{Règles, RAG, fine-tuning --- plusieurs angles}
+  \slidepurpose{Comparer les approches au-delà d'un seul score}{Décision}
+  \centering\scriptsize
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{2.6cm}|>{\raggedright\arraybackslash}p{3.2cm}|>{\raggedright\arraybackslash}p{3.6cm}|>{\raggedright\arraybackslash}p{3.6cm}}
+    \textbf{Angle} & \textbf{Règles seules} & \textbf{Règles + Qwen + RAG} & \textbf{+ LoRA (QLoRA)}\\\hline
+    Dev officiel & 100 (250) & 100 (250) & 100 (22, hybride)\\
+    Formulations inédites (34) & 88,34 & 99,1 (3B) $\cdot$ \textbf{100} (7B) & non mesuré en hybride\\
+    Modèle seul & --- & 94,5 (3B, 125 dev) & 94,35 (7B, 30 dev)\\
+    Hallucination & 0\,\% (dev) & 0\,\% (dev), extraits ancrés & 13,79 $\to$ 0\,\% (modèle seul)\\
+    Coût & CPU : 250 conv. en 0,2 s & GPU seulement si un champ manque (22 appels / 34) & GPU + 16 min 46 s d'entraînement\\
+    Mise à jour & ajouter un mot & ajouter des exemples & ré-entraîner\\
+    Explicabilité & valeur $\to$ motif lisible & extrait vérifié dans le texte & poids modifiés, moins traçable\\
+  \end{tabular}
+  \vspace{.2cm}
+  \begin{block}{Décision}
+    \small Pipeline retenu : \textbf{règles + Qwen2.5-7B + RAG}. Le LoRA améliore nettement le modèle seul (arabizi +32,65 points de précision) ; son apport dans l'hybride reste à démontrer.
+  \end{block}
+  \evidence{Sous-ensembles et modèles différents (125 vs 30 lignes dev ; 3B vs 7B ; extraits vs JSON direct) : comparer les tendances, pas les décimales.}
+\end{frame}
+
+\begin{frame}{Choix final --- distinguer résultat et hypothèse}
+  \slidepurpose{Justifier le modèle utilisé sans surinterpréter le fine-tuning}{Décision}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.54\textwidth}
+      \small\textbf{Comparaison sur le même préfixe dev (22)}\par\vspace{.2cm}
+      \centering
+      \begin{tikzpicture}[x=.049cm,y=.8cm]
+        \foreach \y/\lab/\col in {1/{Hybride Qwen original}/blue!65!black,0/{Hybride Qwen + LoRA}/violet!70!black}{
+          \fill[\col] (0,\y) rectangle (100,{\y+.4});
+          \node[font=\scriptsize,anchor=west] at (0,{\y+.68}) {\lab};
+          \node[font=\scriptsize\bfseries,anchor=east,text=white] at (98,{\y+.2}) {100/100};
+        }
+      \end{tikzpicture}
+      \par\vspace{.22cm}\small Aucun gain mesuré pour le LoRA à l'intérieur de l'hybride sur ces 22 cas.
+    \end{column}
+    \begin{column}{.43\textwidth}
+      \begin{block}{Pipeline de référence}
+        \small Règles + Qwen2.5-7B original + RAG : \textbf{100/100} sur les 34 cas inédits de l'équipe.
+      \end{block}
+      \begin{alertblock}{Adaptateur expérimental}
+        \small Gain démontré en extraction directe ; test hybride inédit non terminé. Contrat JSON direct différent du prompt d'extraits du workflow.
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+  \vspace{.15cm}
+  \evidence{Le mode hybride + RAG est confirmé par l'endpoint web ; l'identité exacte du modèle actif et de l'adaptateur n'est pas confirmée au moment de l'inspection.}
+\end{frame}
+
+\section{Environnement et démonstration}
+\begin{frame}{Environnement utilisé --- GCP / Tesla T4 16 Go}
+  \slidepurpose{Montrer la faisabilité de l'inférence et du fine-tuning sur une seule carte}{Déploiement}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.49\textwidth}
+      \centering\small\textbf{Ressources et mémoire GPU}\par\vspace{.12cm}
+      \begin{tikzpicture}[x=.32cm,y=.7cm]
+        \fill[gray!13,rounded corners=2pt] (0,1.1) rectangle (15,1.65);
+        \fill[blue!65!black,rounded corners=2pt] (0,1.1) rectangle (10.28,1.65);
+        \node[anchor=west,font=\scriptsize] at (0,1.90) {Pic réservé PyTorch : 10,28 GiB / 15 GiB};
+        \node[anchor=west,font=\tiny,text=white] at (.25,1.38) {68,5\%};
+        \node[anchor=west,font=\scriptsize] at (0,.62) {8 vCPU Intel Xeon / 29 GiB RAM visibles};
+        \node[anchor=west,font=\scriptsize] at (0,.19) {194 GiB disque / 107 GiB libres à l'inspection};
+      \end{tikzpicture}
+      \par\vspace{.18cm}
+      \metric{.45\linewidth}{16m46s}{Temps cumulé des étapes}\hfill
+      \metric{.45\linewidth}{8,04 s}{Par étape d'optimisation}
+      \evidence{Hors chargement, sauvegardes et évaluation. Pic global de la carte non mesuré.}
+    \end{column}
+    \begin{column}{.48\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=.38cm]
+        \node[component,fill=blue!12,minimum width=5.1cm] (client) {Navigateur / CLI local};
+        \node[component,fill=violet!12,minimum width=5.1cm,below=of client] (ssh) {Tunnel SSH privé $\rightarrow$ port 8080};
+        \node[component,fill=orange!12,minimum width=5.1cm,below=of ssh] (agent) {LangGraph + scikit-learn TF-IDF};
+        \node[component,fill=green!12,minimum width=5.1cm,below=of agent] (gpu) {Transformers + PEFT / GPU T4};
+        \draw[flow] (client)--(ssh);\draw[flow] (ssh)--(agent);\draw[flow] (agent)--(gpu);
+      \end{tikzpicture}
+      \par\vspace{.16cm}\scriptsize Python 3.10.12, PyTorch 2.9.1+cu129, Transformers 4.57.3, PEFT 0.17.1, BitsAndBytes 0.48.2, LangGraph 1.2.25.
+    \end{column}
+  \end{columns}
+  \evidence{Source : environnement vérifié et logs de fine-tuning. NF4 double quantification, FP16 compatible T4.}
+\end{frame}
+
+\begin{frame}{Démonstration --- blocage anticipé et mémoire}
+  \slidepurpose{Illustrer une exécution vérifiée sur le back-office simulé}{Démonstration}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.56\textwidth}
+      \begin{tikzpicture}[x=1cm,y=1cm,
+        user/.style={component,fill=blue!10,align=left,text width=6.75cm,inner sep=7pt},
+        bot/.style={component,fill=green!11,align=left,text width=6.75cm,inner sep=7pt}]
+        \node[user] (u1) at (0,0) {\textbf{Client}\quad « Bonjour, j'ai perdu ma carte bancaire. »\\Nom, CIN, téléphone et suffixe fournis (fixture).};
+        \node[bot,below=.27cm of u1] (a1) {\textbf{Agent}\quad « Quand cela s'est-il passé ? »};
+        \node[user,below=.27cm of a1] (u2) {\textbf{Client}\quad « C'était hier. »};
+        \node[bot,below=.27cm of u2] (a2) {\textbf{Agent}\quad « Parfait. Votre déclaration est enregistrée sous le numéro INC-00001. »};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{.41\textwidth}
+      \centering\small\textbf{Trace des outils}\par\vspace{.2cm}
+      \begin{tikzpicture}[node distance=.36cm]
+        \node[component,fill=blue!12,minimum width=4.8cm] (v) {1. find\_customer};
+        \node[component,fill=orange!14,minimum width=4.8cm,below=of v] (b) {2. block\_card (avant la date)};
+        \node[result,minimum width=4.8cm,below=of b] (t) {3. create\_ticket};
+        \draw[flow] (v)--(b);\draw[flow] (b)--(t);
+      \end{tikzpicture}
+      \begin{block}{Tests automatisés}
+        \centering{\Large\bfseries 37/37}\par\scriptsize 17 graphe, 11 hybride/ancrage, 9 règles.
+      \end{block}
+    \end{column}
+  \end{columns}
+  \evidence{Replay sauvegardé du pipeline hybride Qwen original. Exemple abrégé ; identité fictive. Un replay distinct a confirmé la correction de date en arabizi.}
+\end{frame}
+
+\begin{frame}{Conclusion --- performance, simplicité, sécurité}
+  \slidepurpose{Conclure sur les résultats mesurés et les limites restantes}{Synthèse}
+  \begin{center}
+    \metric{.30\linewidth}{100/100}{Hybride original, test inédit (34)}\hfill
+    \metric{.30\linewidth}{+15,56}{Points grâce au LoRA seul (dev 30)}\hfill
+    \metric{.30\linewidth}{37/37}{Tests automatisés réussis}
+  \end{center}
+  \vspace{.12cm}
+  \begin{alertblock}{Notre contribution}
+    Une extraction hybride multilingue, un modèle spécialisé par QLoRA et un agent LangGraph dont les décisions bancaires restent déterministes.
+  \end{alertblock}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.48\textwidth}
+      \begin{block}{Livré}
+        \small Extraction JSON, dialogue avec mémoire, vérification et outils simulés, interface web et adaptateur LoRA.
+      \end{block}
+    \end{column}
+    \begin{column}{.48\textwidth}
+      \begin{block}{À valider}
+        \small Test caché, arabizi naturel, audit adversarial élargi et gain du LoRA en hybride.
+      \end{block}
+    \end{column}
+  \end{columns}
+  \centering\vspace{.02cm}\large Merci --- Questions ?\par
+  {\tiny\color{gray!80!black}Sources : README, DATASET\_CARD, PRESENTATION\_CONTEXT, logs du 05/12/2026.\par}
+\end{frame}
+
+\end{document}
