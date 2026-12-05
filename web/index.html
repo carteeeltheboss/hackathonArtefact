@@ -37,6 +37,9 @@
   .msg.me { align-self: flex-end; background: var(--me); color: #fff; border-bottom-right-radius: 4px; }
   .msg.bot { align-self: flex-start; background: var(--bot); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
   .msg.err { align-self: center; background: var(--bad-soft); color: var(--bad); font-size: 13px; }
+  .privacy-warning { background: var(--warn-soft); color: var(--warn); font-size: 13px; }
+  #privacy-warning:not(:empty) { margin: 0 26px; padding: 8px 12px; border-radius: 8px; }
+  .msg.privacy-warning { align-self: center; }
   .who { font-size: 11px; color: var(--muted); margin: 0 4px -8px; }
   .who.me { align-self: flex-end; } .who.bot { align-self: flex-start; }
   .acts { align-self: flex-start; display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
@@ -107,8 +110,9 @@
       </div>
     </div>
     <div class="examples" id="examples"></div>
+    <div id="privacy-warning" class="privacy-warning" role="status"></div>
     <form class="composer" id="form">
-      <textarea id="input" dir="auto" placeholder="Message du client…  (Entrée = envoyer)" autofocus></textarea>
+      <textarea id="input" dir="auto" placeholder="Message du client…  (Entrée = envoyer)" aria-describedby="privacy-warning" autofocus></textarea>
       <button class="primary" id="send" type="submit">Envoyer</button>
     </form>
   </section>
@@ -155,6 +159,31 @@ const EXAMPLES = [
 ];
 
 const $ = (id) => document.getElementById(id);
+const PRIVACY_WARNING = "Potentially sensitive information detected. Please be careful and do not share sensitive information in this chat.";
+
+function containsSensitiveInformation(text) {
+  const normalized = text.normalize("NFKC").replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15));
+  // Warn as soon as the customer starts to disclose a card security code.
+  const cardCodeDisclosure = /\b(?:cvv2?|cvc2?|cryptogramme(?:\s+visuel)?|code\s+(?:de\s+)?s[ée]curit[ée])(?:\s+(?:number|code|d[yi]ali|dyal\s+(?:la\s+|l\s*)?k?c?art[e]?))?\s*(?:[:=]|(?:is|est|h(?:ou?|u)wa|rah)\b|\d{3,4}(?!\d))/iu;
+  const labeledCode = /(?:\b(?:cvv2?|cvc2?|cvn|cid|cryptogramme(?:\s+visuel)?|code\s+de\s+s[ée]curit[ée]|(?:code\s+)?pin|(?:code\s+)?otp|code\s+(?:sms|de\s+v[ée]rification))\b|رمز الأمان|الرقم السري)\s*(?:(?:dyali|diali|ديالي)\s+)?(?:(?:est|is|howa|هو)\s+|[:=]\s*)?\d{3,8}(?!\d)/iu;
+  const password = /(?:\b(?:mot\s+de\s+passe|password|passcode|pwd)\b|كلمة\s+(?:المرور|السر))\s*(?:(?:dyali|diali|ديالي)\s+)?(?:(?:est|is|howa|هو)\s+|[:=]\s*)\S/iu;
+  if (cardCodeDisclosure.test(normalized) || labeledCode.test(normalized) || password.test(normalized)) return true;
+
+  const numbers = normalized.match(/(?<![\p{L}\p{N}])\d(?:[ -]?\d){12,18}(?![ -]?\d)/gu) || [];
+  return numbers.some(number => {
+    const digits = number.replace(/\D/g, "");
+    if (/^(\d)\1+$/.test(digits)) return false;
+    // Luhn catches plausible card numbers without flagging ordinary amounts or phone numbers.
+    let sum = 0;
+    for (let i = digits.length - 1; i >= 0; i--) {
+      let value = Number(digits[i]);
+      if ((digits.length - i) % 2 === 0) value *= 2;
+      sum += value > 9 ? value - 9 : value;
+    }
+    return sum % 10 === 0;
+  });
+}
+
 const el = (tag, cls, text) => {           // build DOM with textContent only (customer text is never HTML)
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -165,7 +194,7 @@ const el = (tag, cls, text) => {           // build DOM with textContent only (c
 function addMessage(who, text) {
   $("empty")?.remove();
   const box = $("messages");
-  if (who !== "err") box.appendChild(el("div", "who " + who, who === "me" ? "Client" : "Agent"));
+  if (who === "me" || who === "bot") box.appendChild(el("div", "who " + who, who === "me" ? "Client" : "Agent"));
   const m = el("div", "msg " + who, text);
   m.dir = "auto";                          // Arabic right-to-left, Latin left-to-right
   box.appendChild(m);
@@ -262,6 +291,7 @@ async function api(path, body) {
 
 async function send(text) {
   addMessage("me", text);
+  if (containsSensitiveInformation(text)) addMessage("privacy-warning", PRIVACY_WARNING);
   $("send").disabled = true;
   const typing = el("div", "typing", "L'agent écrit…");
   $("messages").appendChild(typing);
@@ -282,11 +312,19 @@ async function send(text) {
   }
 }
 
+function updatePrivacyWarning() {
+  const warning = $("privacy-warning");
+  const text = containsSensitiveInformation($("input").value) ? PRIVACY_WARNING : "";
+  if (warning.textContent !== text) warning.textContent = text;
+}
+
+$("input").addEventListener("input", updatePrivacyWarning);
 $("form").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = $("input").value.trim();
   if (!text || $("send").disabled) return;
   $("input").value = "";
+  updatePrivacyWarning();
   send(text);
 });
 $("input").addEventListener("keydown", (e) => {
@@ -307,7 +345,7 @@ $("new").addEventListener("click", async () => {
 for (const ex of EXAMPLES) {
   const b = el("button", "", ex.length > 42 ? ex.slice(0, 40) + "…" : ex);
   b.type = "button"; b.title = ex; b.dir = "auto";
-  b.addEventListener("click", () => { $("input").value = ex; $("input").focus(); });
+  b.addEventListener("click", () => { $("input").value = ex; updatePrivacyWarning(); $("input").focus(); });
   $("examples").appendChild(b);
 }
 api("/api/new", {}).then(show);       // a (re)loaded page = a new customer: chat and panel stay in sync
