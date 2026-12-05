@@ -1,6 +1,12 @@
 # hackathonArtefact
 hackathonArtefact pour le 05 Dec 2026
 
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-ee4c2c.svg)](https://pytorch.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Hugging Face](https://img.shields.io/badge/Hugging%20Face-Model%20Hub-yellow?logo=huggingface)](https://huggingface.co/carteeeltheboss/qwen2.5-7b-darija-banking-lora)
+
+
 Darija banking incident agent: a customer writes in Darija (Arabic script or arabizi), French or a mix
 to declare a card or transfer incident; the agent extracts the 8 fields, asks for what is missing one
 item at a time, verifies the customer and acts with the bank tools.
