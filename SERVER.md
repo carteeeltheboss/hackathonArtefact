@@ -58,3 +58,24 @@ python3 chat.py --llm --debug        # clears actions_log.jsonl at start
 python3 web.py --llm --host 0.0.0.0 --today 2026-12-05     # web demo on port 8080
 # from your laptop: ssh -L 8080:localhost:8080 <user>@<server>, then open http://localhost:8080
 ```
+
+## Local 4-bit Qwen comparison on the T4
+
+These commands use the cached Qwen revision from the sibling `finetuning/` project. Run them with
+the GPU idle. The repo's retrieval index is built from the organizers' training split.
+
+```bash
+cd /workspace/hackathonArtefact
+export HF_HUB_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1
+export LLM_BACKEND=local-qwen
+unset LLM_ADAPTER LLM_CACHE
+~/atlas-ft/.venv/bin/python chat.py --llm --debug --keep-log
+```
+
+For the fine-tuned run, set `LLM_ADAPTER=/workspace/finetuning/adapter` and repeat the command.
+The existing span prompt, grounding checks and bank policy are shared between the two runs.
+
+To compare the frozen development subset and all 34 repo-supplied unseen examples, use
+`tools/compare_local_qwen.py --out /path/to/baseline-results`, then repeat with `LLM_ADAPTER`
+set and a separate output directory. Each run also replays a two-turn simulated banking case and
+writes its tool-call trace. Keep the output directories local.

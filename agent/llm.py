@@ -143,11 +143,32 @@ class HFBackend:
         return self.tok.decode(out[0][ids["input_ids"].shape[1]:], skip_special_tokens=True)
 
 
+class LocalQwenBackend(HFBackend):
+    """Use the pinned 4-bit hackathon Qwen, optionally with its LoRA."""
+
+    def __init__(self):
+        from importlib.util import module_from_spec, spec_from_file_location
+        from pathlib import Path
+
+        finetuning = Path(__file__).resolve().parents[2] / "finetuning"
+        spec = spec_from_file_location("finetuning_predict", finetuning / "predict.py")
+        loader = module_from_spec(spec)
+        spec.loader.exec_module(loader)
+        self.tok, self.model = loader.load()
+        adapter = os.environ.get("LLM_ADAPTER")
+        if adapter:
+            from peft import PeftModel
+            self.model = PeftModel.from_pretrained(self.model, adapter)
+        self.model.eval()
+
+
 def backend_from_env():
     kind = os.environ.get("LLM_BACKEND", "openai")
     model = os.environ.get("LLM_MODEL", "Qwen/Qwen2.5-7B-Instruct-AWQ")
     if kind == "hf":
         return HFBackend(model)
+    if kind == "local-qwen":
+        return LocalQwenBackend()
     return OpenAIBackend(os.environ.get("LLM_BASE_URL", "http://localhost:8000/v1"), model,
                          os.environ.get("LLM_API_KEY", "none"))
 
