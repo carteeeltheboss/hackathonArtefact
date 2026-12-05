@@ -125,6 +125,19 @@ def test_chat_llm_guess_never_overwrites_and_bad_llm_value_is_silent():
     assert s["decl"]["card_last4"] is None and "Smeh" not in reply       # bad LLM value dropped silently
 
 
+def test_partial_spoken_amount_is_rejected():
+    from agent.hybrid import amount_is_partial
+    text = "lmablagh dyal l3amaliya reb3at alaf w tes3mya w khamsin dirham"
+    assert amount_is_partial("alaf w tes3mya w khamsin", text)            # 1950 cut out of 4950
+    assert not amount_is_partial("reb3at alaf w tes3mya w khamsin", text)
+
+
+def test_card_digits_cut_from_cin_are_rejected():
+    from agent.hybrid import card_span_ok
+    assert not card_span_ok("4538", "رقم البطاقة الوطنية M45380")
+    assert card_span_ok("3686", "la carte katsali b 3686")
+
+
 if __name__ == "__main__":
     tests = [v for k, v in dict(globals()).items() if k.startswith("test_")]
     failed = 0

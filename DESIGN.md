@@ -66,6 +66,7 @@ agent/numbers.py     spoken numbers & digits: Darija (ar + arabizi) + French
 agent/dates.py       relative / weekday / absolute → ISO, from `today`
 agent/rules.py       RuleExtractor
 agent/llm.py         LLMExtractor (OpenAI-compatible client → vLLM), prompt + few-shot
+agent/rag.py         RAG: few-shot examples retrieved from train (char n-gram TF-IDF)
 agent/fuse.py        normalise, ground, arbitrate, required/missing/status
 agent/replies.py     templates per language
 agent/graph.py       LangGraph state, nodes, policy, tools

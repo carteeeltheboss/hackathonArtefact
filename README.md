@@ -11,3 +11,4 @@ item at a time, verifies the customer and acts with the bank tools.
 - `AGENTS.md`: repo map, commands, scores, quality gates (start here)
 - `DESIGN.md`, `GRAPH.md`: design and LangGraph diagram
 - `SERVER.md`: running on the hackathon server (T4, vLLM)
+- Demo: `python web.py --today 2026-12-05` then http://localhost:8080 (`--llm` for the model)

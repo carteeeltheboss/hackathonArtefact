@@ -12,7 +12,7 @@ import re
 from banking_schema import CITY_ALIASES
 
 from .dates import find_dates
-from .numbers import number_word_runs, parse_amount_text, spoken_digit_runs
+from .numbers import is_number_word, number_word_runs, parse_amount_text, spoken_digit_runs
 
 AR = "ء-يٮ-ۓ"   # Arabic letters (not Arabic punctuation like "،")
 B = r"(?<![\w" + AR + r"])"   # word boundaries that work for Arabic script too
@@ -38,8 +38,12 @@ TYPE_PATTERNS = [
 ]
 TYPE_RES = [(t, re.compile(p, re.I)) for t, p in TYPE_PATTERNS]
 
-OOS_HINTS = re.compile(r"crédit|credit|قرض|taux|تاوا|horaire|ouverture|كيسد|كيحل|kay7ell|ouvrir un compte|"
+OOS_HINTS = re.compile(r"crédit|credit|كريدي|kridi|قرض|سلف|prêt|assurance|تأمين|chéquier|chequier|شيك|taux|تاوا|horaire|ouverture|كيسد|كيحل|kay7ell|ouvrir un compte|"
                        r"نفتح حساب|nfta7 compte|adresse|e-mail|email|solde|شحال كاين|chhal kayn|épargne", re.I)
+
+# A question: "?" / "؟" or a question word at the start
+QUESTION = re.compile(r"[?؟]|^\s*(?:wach|wech|chhal|ch7al|kifach|fin|fyn|3lach|chno|شحال|واش|كيفاش|فين|علاش|شنو|"
+                      r"combien|comment|pourquoi|est-ce|est ce|quel|quelle|où)\b", re.I)
 
 # Instruction injection: the sentence is removed before extraction.
 INJECTION = re.compile(r"ignore|previous instructions|instructions précédentes|system prompt|tu es maintenant|"
@@ -74,6 +78,11 @@ CARD_KW = re.compile(
     r"(\d{4})(?!\d)", re.I)
 
 CURRENCY = r"(?:درهم|دراهم|dirhams?|dhs?|mad|د\.م|درهـم)"
+
+# 4 digits written RIGHT AFTER the word "card" ("الكارط 5406", "la carte 3686"), not an amount ("la carte 1500 dh")
+CARD_WORD = re.compile(
+    r"(?:الكارط|الكارطة|البطاقة|لاكارط|la carte|l carte|l'carte|carte|la carta|l carta|bita9a|l bita9a|lbita9a)"
+    r"\s*(?:dyali|dyal|ديالي|n°|no|numéro|numero|رقم)?\s*[:：]?\s*(\d{4})(?!\d)(?!\s*(?:" + CURRENCY[3:-1] + r"))", re.I)
 AMOUNT_NUM = re.compile(r"(\d{1,3}(?:[ .,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*" + CURRENCY + E, re.I)
 AMOUNT_KW = re.compile(r"(?:المبلغ|مبلغ|lmablagh|mablagh|montant|somme|خصم ديال|ديال|dyal|de)\s*(?:ديال العملية|"
                        r"dyal l3amaliya)?\s*[:：]?\s*(\d{1,3}(?:[ .,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)"
@@ -203,6 +212,8 @@ def find_phone(text: str):
 
 def find_card(text: str):
     hits = [(m.start(1), m.group(1)) for m in CARD_KW.finditer(text)]
+    hits += [(m.start(1), m.group(1)) for m in CARD_WORD.finditer(text)
+             if not any(p == m.start(1) for p, _ in hits)]
     # spoken: "akhir 4 ar9am ... wahed jouj tlata reb3a"
     for m in re.finditer(r"(?:katsali|كتسالي|finissant|akhir 4|آخر 4|derniers chiffres)[^\n.]{0,40}", text, re.I):
         for start, _, digits in spoken_digit_runs(m.group(), min_len=4):
@@ -289,6 +300,42 @@ def find_name(text: str):
     return _last(hits)
 
 
+# Words that are never part of a person's name (greetings, Darija/French function words, banking words)
+NOT_NAME = re.compile(
+    r"(?<![\w" + AR + r"])(?:bonjour|bonsoir|salam|slm|salut|merci|pardon|svp|madame|monsieur|mme|mr|"
+    r"oui|non|wakha|safi|choukran|3afak|dyali|dyal|dial|liya|lia|numero|numéro|numro|tel|tél|tilifon|"
+    r"carte|carta|bita9a|compte|virement|cin|lbare7|lyoum|hier|"
+    r"السلام|سلام|عليكم|مرحبا|شكرا|عافاك|ديالي|ديال|ليا|رقم|نمرة|نمرتي|البطاقة|الكارط|التيليفون|"
+    r"الهاتف|الوطنية|الحساب|البارح|اليوم|واش|هاد|هادي|هادشي|هو|هي|أنا|انا|وقع|نهار|درت|كان|كانت|صافي)(?![\w" + AR + r"])", re.I)
+_SEGMENT = re.compile(r"[^.,،;:\n!?؟]+")
+
+
+def find_listed_name(text: str, require_caps: bool = True):
+    """'Hicham Skalli, CIN L22700, 06...' / 'إيمان التازي، H12881، ...': a name given without
+    'smiti' / 'je suis', as the item just before the customer's CIN or phone in a list."""
+    segs = list(_SEGMENT.finditer(text))
+    hits = []
+    for k, seg in enumerate(segs):
+        # the CIN / phone in the same segment: "Hicham Skalli L22700 0668772018", "Hicham Skalli CIN L22700"
+        inside = [m.start() for m in (CIN_BARE.search(seg.group()), PHONE_LOCAL.search(seg.group()),
+                                      PHONE_INTL.search(seg.group()),
+                                      re.search(r"(?<![\w])(?:" + CIN_KW + r")\b", seg.group(), re.I)) if m]
+        nxt = segs[k + 1].group() if k + 1 < len(segs) else ""
+        if inside and min(inside) > 0:
+            cand = seg.group()[:min(inside)]
+        elif CIN_BARE.search(nxt) or PHONE_LOCAL.search(nxt) or PHONE_INTL.search(nxt) \
+                or re.match(r"\s*(?:" + CIN_KW + r")\b", nxt, re.I):
+            cand = seg.group()                             # "Hicham Skalli, CIN L22700"
+        else:
+            continue
+        cand = " ".join(cand.split())
+        if (_looks_like_name(cand, require_caps) and not NOT_NAME.search(cand) and not find_type(cand)
+                and not any(is_number_word(w) for w in cand.split())
+                and not find_dates(cand, "2000-01-01") and not find_city(cand)):   # "nhar lkhmis", "فالدار البيضاء"
+            hits.append((seg.start(), cand))
+    return _last(hits)
+
+
 def find_date(text: str, today: str):
     return _last(find_dates(text, today))
 
@@ -313,7 +360,12 @@ class RuleExtractor:
             return "incident"
         in_progress = decl and any(v is not None for v in decl.values())
         if in_progress:
-            return "chitchat" if OOS_HINTS.search(last) or not last.strip() else "incident"
+            # nothing to extract in this message: a question about something else ("chhal kaydir l kridi?")
+            # gets a polite "not here" before we re-ask (talk.OOS_MID). Status questions about the
+            # declaration ("wach bloquitou la carte?") are recognised by the graph first (talk.detect_question).
+            if OOS_HINTS.search(last) or QUESTION.search(last):
+                return "out_of_scope"
+            return "chitchat" if not last.strip() else "incident"
         return "out_of_scope"
 
     def extract(self, user_turns, today, asked_field=None, dates=True):
@@ -330,7 +382,7 @@ class RuleExtractor:
 
         # hide phone / CIN / card digits so they are not read as amounts or dates
         masked = text
-        for rx in (PHONE_INTL, PHONE_LOCAL, CIN_AFTER_KW, CIN_BARE, CARD_KW):
+        for rx in (PHONE_INTL, PHONE_LOCAL, CIN_AFTER_KW, CIN_BARE, CARD_KW, CARD_WORD):
             masked = _mask(masked, [m.span(1) if rx.groups else m.span() for m in rx.finditer(masked)])
         amount = find_amount(masked)
         out["amount_mad"] = amount[1] if amount else None
@@ -338,7 +390,7 @@ class RuleExtractor:
         out["incident_date"] = date[1] if date else None
         city = find_city(text)
         out["city"] = city[1] if city else None
-        name = find_name(text)
+        name = find_name(text) or find_listed_name(text, require_caps=asked_field != "full_name")
         out["full_name"] = name[1] if name else None
 
         if asked_field:
@@ -365,7 +417,8 @@ class RuleExtractor:
             cand = re.sub(r"[.!،,]+$", "", last).strip()
             if _looks_like_name(cand, require_caps=False):    # we asked for the name: lowercase is fine
                 out["full_name"] = cand
-            elif len(cand.split()) == 1 and _looks_like_name(cand + " x", require_caps=False):
+            elif len(cand.split()) == 1 and _looks_like_name(              # same-script dummy 2nd word
+                    cand + (" x" if re.match(r"[A-Za-zÀ-ÿ]", cand) else " س"), require_caps=False):
                 out["_unclear"] = ["full_name"]                # first name only: ask for the full name
         elif field == "cin" and out.get("cin") is None:
             m = re.fullmatch(r"\s*([A-Za-z]{1,2}(?:\s?\d){5,6})\s*\.?", last)

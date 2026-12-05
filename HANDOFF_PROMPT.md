@@ -19,7 +19,8 @@ Customers of a Moroccan bank write in Darija (Arabic script or arabizi), French 
 - `agent/policy.py` — `decide()`: deterministic router implementing the bank's rules (verify → block → ask → ticket → escalate if > 10,000 DH, ask to re-check once then hand to a human). The LLM NEVER calls a tool.
 - `agent/graph.py` — LangGraph: ingest → guard → extract → policy ⇄ tool nodes → reply node → END, MemorySaver, `BankAgent.send()`.
 - `agent/replies.py` — reply templates in Arabic / arabizi / French (wording from the train replies), language detection.
-- `run_level1.py` — writes predictions.jsonl (`--llm` for the hybrid, `--always-llm` to call it every time).
+- `run_level1.py` — writes predictions.jsonl (`--llm` for the hybrid with RAG examples, `--no-rag` for the 4 fixed examples, `--always-llm` to call it every time).
+- `agent/rag.py` + `tools/build_rag_index.py` — RAG: train rows turned into span answers, retrieved by char n-gram TF-IDF (one example per incident type). Build the index once after cloning.
 - `chat.py` — terminal demo (`--llm`, `--debug`, `--today`), clears `actions_log.jsonl` at start.
 - Tests: `python tests/test_graph_routes.py` (14), `python tests/test_hybrid.py` (8).
 - `tests/unseen.jsonl` (built by `tests/build_unseen.py`): 34 hand-written cases with NEW phrasings = our proxy for the hidden test. NEVER patch the rules case by case to pass it; only fix general gaps.
@@ -30,7 +31,7 @@ Customers of a Moroccan bank write in Darija (Arabic script or arabizi), French 
 |---|---|---|
 | dev (250) | 100.0 | 100.0 (Qwen2.5-3B-Instruct, local) |
 | train (2500) | 100.0 | — |
-| unseen (34) | 83.1 | 99.4 (Qwen2.5-3B-Instruct, local) |
+| unseen (34) | 84.0 | 99.4 fixed examples / 99.1 RAG (Qwen2.5-3B-Instruct, local) |
 
 Rules + LLM fixes already done: grounding against the text after injections/corrections are removed, `plausible_name()` (2-4 words, no digits or number words, no incident verbs), an amount is never a date (`20/3`), and the model's amount beats the rules' when they disagree (distractors like a salary). `LLM_CACHE=<file.json>` caches the model's answers to re-measure the fusion without calling the model again.
 

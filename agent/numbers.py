@@ -40,6 +40,17 @@ TEENS_TENS = {
     "vingt": 20, "vingts": 20, "trente": 30, "quarante": 40, "cinquante": 50, "soixante": 60,
 }
 
+# Before "alf / ألف" the teens take an "-ar" ending: "khmstachar alf" = 15 000, "خمسطاشر ألف".
+# Also accept "sh" for "ch" (khmstash). Generated from the forms above, so the list stays consistent.
+for _w, _v in list(TEENS_TENS.items()):
+    if 11 <= _v <= 19:
+        if _w.endswith("طاش") or _w.endswith("داش"):
+            TEENS_TENS[_w + "ر"] = _v                                   # خمسطاشر
+        elif _w.endswith("ach"):
+            for _form in (_w, _w[:-2] + "sh"):                          # khmstach / khmstash
+                for _end in ("", "ar", "er", "ra"):
+                    TEENS_TENS.setdefault(_form + _end, _v)
+
 HUNDREDS = {
     "مية": 100, "مائة": 100, "ميّة": 100, "مياة": 100, "ميتين": 200, "تلتمية": 300, "تلاتمية": 300,
     "ربعمية": 400, "خمسمية": 500, "ستمية": 600, "سبعمية": 700, "تمنمية": 800, "تسعمية": 900,
@@ -64,6 +75,10 @@ THOUSAND = {"ألف": 1000, "الف": 1000, "آلاف": 1000, "الاف": 1000, 
 TWO_THOUSAND = {"ألفين": 2000, "الفين": 2000, "alfin": 2000, "alfine": 2000}
 CENT = {"cent": 100, "cents": 100}
 JOINERS = {"و", "w", "ou", "et", "o"}
+
+
+# endings of number words (teens, tens, "N-at" counts): an unknown word with such an ending is probably a number
+_NUMBERISH = re.compile(r"(?:ach|ash|achar|ashar|acher|in|ine|at|طاش|طاشر|ين|ات)$")
 
 
 def _clean(tok: str) -> str:
@@ -128,6 +143,13 @@ def number_word_runs(text: str) -> list[tuple[int, int, int]]:
                                               and is_number_word(_strip_waw(toks[j + 2].group())))):
                 j += 1
             value = words_to_number([t.group() for t in toks[i:j + 1]])
+            # "XXX alf" where XXX is a number word we do not know ("b3achrin alf", a new spelling):
+            # reading only "alf" would give 1000, a WRONG value. Better no value: the agent asks.
+            first = _clean(toks[i].group())
+            if value is not None and (first in THOUSAND or first in HUNDREDS) and i > 0 \
+                    and toks[i - 1].end() + 2 >= toks[i].start() and _NUMBERISH.search(_clean(toks[i - 1].group())) \
+                    and not is_number_word(toks[i - 1].group()):
+                value = None
             if value is not None:
                 runs.append((toks[i].start(), toks[j].end(), value))
             i = j + 1

@@ -23,7 +23,7 @@ from banking_schema import required_fields
 
 from .declaration import clean_candidates
 from .llm import LLMExtractor
-from .numbers import is_number_word
+from .numbers import is_number_word, number_word_runs
 from .rules import TYPE_RES, RuleExtractor, _canon_city, preprocess, to_ascii_digits
 
 SPAN_OF_FIELD = {"full_name": "full_name", "cin": "cin", "phone": "phone", "card_last4": "card_last4",
@@ -75,6 +75,28 @@ def amount_span_ok(span: str | None, text: str) -> bool:
         if before == "/" or after == "/":          # "20/3" is a date, not 20 dirhams
             return False
     return True
+
+
+def amount_is_partial(span: str | None, text: str) -> bool:
+    """The model copied only a PIECE of a spoken number: 'alaf w tes3mya w khamsin' (1950) out of
+    'reb3at alaf w tes3mya w khamsin' (4950). The piece gives a wrong amount: reject it."""
+    if not span:
+        return False
+    text = to_ascii_digits(text).lower()
+    piece = " ".join(to_ascii_digits(span).lower().split())
+    for m in re.finditer(re.escape(piece), text):
+        for a, b, _ in number_word_runs(text):
+            if a <= m.start() and m.end() <= b and (a, b) != (m.start(), m.end()):
+                return True
+    return False
+
+
+def card_span_ok(span: str | None, text: str) -> bool:
+    """4 digits standing alone in the text, not cut out of a CIN or a phone ('M45380' does not give 4538)."""
+    digits = re.sub(r"\D", "", to_ascii_digits(span or ""))
+    if len(digits) != 4:
+        return True                               # spoken digits or bad format: other checks handle it
+    return re.search(r"(?<![0-9A-Za-z])" + digits + r"(?![0-9])", to_ascii_digits(text)) is not None
 
 
 def city_from_span(span: str | None):
@@ -161,6 +183,8 @@ class HybridExtractor:
                 continue
             if (field == "full_name" and not plausible_name(new)) or \
                     (field == "amount_mad" and not amount_span_ok(span, clean_text)) or \
+                    (field == "amount_mad" and amount_is_partial(span, clean_text)) or \
+                    (field == "card_last4" and not card_span_ok(span, clean_text)) or \
                     clean_candidates({field: new}, today)[1]:      # bad format (e.g. phone as card)
                 self.stats["rejected_check"] += 1                  # dropped silently: not the customer's fault
                 continue

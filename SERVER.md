@@ -38,9 +38,9 @@ python3 run_level1.py --data banking_data/dev.jsonl --out p_dev_llm.jsonl --llm 
 ```
 Keep `--llm` only if it is better on unseen AND not worse on dev.
 
-RAG (examples retrieved from train) vs fixed examples, with a separate cache per prompt:
+`--llm` uses RAG (examples retrieved from train). To compare with the 4 fixed examples (separate cache per prompt):
 ```bash
-LLM_CACHE=c_rag.json python3 run_level1.py --data tests/unseen.jsonl --out p_unseen_rag.jsonl --llm --rag
+LLM_CACHE=c_fixed.json python3 run_level1.py --data tests/unseen.jsonl --out p_unseen_fixed.jsonl --llm --no-rag
 LLM_CACHE=c_lo_fixed.json python3 tools/llm_only_eval.py --data banking_data/dev.jsonl --every 2 --out lo_fixed.jsonl
 LLM_CACHE=c_lo_rag.json python3 tools/llm_only_eval.py --data banking_data/dev.jsonl --every 2 --out lo_rag.jsonl --rag
 python3 banking_data/evaluate.py --gold lo_fixed_gold.jsonl --pred lo_rag.jsonl
@@ -48,11 +48,13 @@ python3 banking_data/evaluate.py --gold lo_fixed_gold.jsonl --pred lo_rag.jsonl
 
 ## 6. At 16h00: the hidden test
 ```bash
-python3 run_level1.py --data test.jsonl --out predictions.jsonl --llm   # or without --llm
+python3 run_level1.py --data test.jsonl --out predictions.jsonl --llm   # rules + LLM + RAG (or without --llm: rules only)
 git add predictions.jsonl && git commit -m "Test predictions" && git push
 ```
 
 ## 7. Demo
 ```bash
 python3 chat.py --llm --debug        # clears actions_log.jsonl at start
+python3 web.py --llm --host 0.0.0.0 --today 2026-12-05     # web demo on port 8080
+# from your laptop: ssh -L 8080:localhost:8080 <user>@<server>, then open http://localhost:8080
 ```

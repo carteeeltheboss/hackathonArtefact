@@ -4,7 +4,8 @@
     python run_level1.py --data banking_data/dev.jsonl --out predictions_dev.jsonl --llm      (rules + LLM)
     python banking_data/evaluate.py --gold banking_data/dev.jsonl --pred predictions_dev.jsonl
 
---llm reads LLM_BACKEND / LLM_BASE_URL / LLM_MODEL (see agent/llm.py).
+--llm reads LLM_BACKEND / LLM_BASE_URL / LLM_MODEL (see agent/llm.py) and uses RAG examples
+(rag_index/, built by tools/build_rag_index.py); --no-rag for the 4 fixed examples.
 Accepts dev/test rows ({"id","today","user_turns"}) and train rows ({"messages": [...]}).
 """
 from __future__ import annotations
@@ -45,13 +46,13 @@ def main():
     ap.add_argument("--data", required=True)
     ap.add_argument("--out", default="predictions.jsonl")
     ap.add_argument("--llm", action="store_true", help="rules + LLM backup (needs a model)")
-    ap.add_argument("--rag", action="store_true", help="with --llm: few-shot examples retrieved from train")
+    ap.add_argument("--no-rag", action="store_true", help="with --llm: 4 fixed examples instead of RAG")
     ap.add_argument("--always-llm", action="store_true", help="call the LLM even when rules are complete")
     a = ap.parse_args()
     if a.llm:
         from agent.hybrid import HybridExtractor
         from agent.llm import LLMExtractor
-        extractor = HybridExtractor(llm=LLMExtractor(rag=a.rag), always_call_llm=a.always_llm)
+        extractor = HybridExtractor(llm=LLMExtractor(rag=not a.no_rag), always_call_llm=a.always_llm)
     else:
         extractor = RuleExtractor()
     start = time.time()

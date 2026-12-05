@@ -118,7 +118,10 @@ class Retriever:
     """Nearest training examples for a conversation. Index built by tools/build_rag_index.py."""
 
     def __init__(self, index_dir: str = INDEX_DIR, method: str | None = None):
-        with open(os.path.join(index_dir, "examples.jsonl"), encoding="utf-8") as f:
+        path = os.path.join(index_dir, "examples.jsonl")
+        if not os.path.exists(path):
+            raise FileNotFoundError(f"{path} not found: run  python tools/build_rag_index.py  first")
+        with open(path, encoding="utf-8") as f:
             self.examples = [json.loads(line) for line in f]
         self.texts = [e["text"] for e in self.examples]
         self.method = method or os.environ.get("RAG_METHOD", "tfidf")

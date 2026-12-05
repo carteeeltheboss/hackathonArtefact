@@ -47,7 +47,10 @@ def build_graph(extractor, checkpointer=None):
         in_progress = any(v is not None for v in state["decl"].values())
         if not in_progress and talk.is_greeting_only(last):
             return {"scope": "greeting"}                     # "salam" alone: welcome, not a refusal
-        return {"scope": extractor.classify(state["user_turns"], state["decl"])}
+        scope = extractor.classify(state["user_turns"], state["decl"])
+        if scope == "out_of_scope" and in_progress and state.get("question"):
+            scope = "chitchat"                               # a question about OUR declaration: answer it
+        return {"scope": scope}
 
     def extract_and_fuse(state: AgentState) -> dict:
         raw = extractor.extract(state["user_turns"], state["today"], state.get("asked_field"))
