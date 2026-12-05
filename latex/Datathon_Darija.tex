@@ -758,6 +758,238 @@
   \evidence{Le mode hybride + RAG est confirmé par l'endpoint web ; l'identité exacte du modèle actif et de l'adaptateur n'est pas confirmée au moment de l'inspection.}
 \end{frame}
 
+% Nouvelles expérimentations de l'équipe : 05/12/2026.
+\section{Optimisation du prompting et robustesse}
+\begin{frame}{Prompt Engineering --- Optimisation des stratégies d'extraction}
+  \slidepurpose{Comparer les stratégies de prompting à modèle constant}{Expérimentation}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.58\textwidth}
+      \small\textbf{Qwen2.5-3B-Instruct : stratégies expérimentées}\par\vspace{.12cm}
+      \scriptsize
+      \renewcommand{\arraystretch}{1.12}
+      \begin{tabular}{>{\raggedright\arraybackslash\bfseries}p{2.65cm}>{\raggedright\arraybackslash}p{5.05cm}}
+        \hline
+        Baseline & Extraction directe selon le contrat de sortie.\\
+        CoT & Repérer les informations, lever les ambiguïtés et gérer les corrections.\\
+        Few-shot CoT & Exemples annotés avec explications.\\
+        CoT + Self-verification & Vérification de cohérence avant le JSON.\\
+        Few-shot CoT + Self-verification & Exemples expliqués et contrôle de cohérence.\\
+        Hybride + prompting + RAG & Règles, LLM guidé et exemples récupérés.\\\hline
+      \end{tabular}
+    \end{column}
+    \begin{column}{.39\textwidth}
+      \centering
+      \begin{tikzpicture}[node distance=.26cm,
+          pr/.style={component,minimum width=4.75cm,text width=4.35cm,minimum height=.65cm}]
+        \node[pr,fill=blue!12] (a) {Message client + consignes};
+        \node[pr,fill=violet!12,below=of a] (b) {Raisonnement guidé\par\tiny Repérer, résoudre, corriger};
+        \node[pr,fill=orange!13,below=of b] (c) {Self-verification (si activée)\par\tiny Vérifier la cohérence};
+        \node[pr,fill=green!13,below=of c] (d) {Sortie JSON structurée};
+        \draw[flow] (a)--(b);\draw[flow] (b)--(c);\draw[flow] (c)--(d);
+        \node[boundary,fit=(b)(c),inner sep=3pt] {};
+      \end{tikzpicture}
+      \par\vspace{.08cm}\scriptsize Un seul appel au modèle : pas de vérificateur LLM indépendant.
+    \end{column}
+  \end{columns}
+  \vspace{.03cm}
+  \begin{block}{Protocole contrôlé et objectif}
+    \scriptsize Même modèle, mêmes conversations, mêmes métriques officielles. Objectif : moins d’hallucinations, plus de précision par champ et de robustesse aux formulations inédites. Le prompt guide le raisonnement ; la sortie reste un JSON.
+  \end{block}
+  \evidence{Source : expérimentations de l’équipe ; variantes sans mesure chiffrée non notées.}
+\end{frame}
+
+\begin{frame}{Stress Testing --- Robustesse face au Distribution Shift}
+  \slidepurpose{Mesurer l'effet des variations linguistiques et contextuelles}{Évaluation}
+  \small\textbf{18 conversations synthétiques :} 6 de référence + 12 perturbées.\par
+  {\scriptsize Arabizi variable, mélange de langues, corrections successives, dates relatives complexes, chiffres distracteurs, formulations inhabituelles et informations manquantes.}\par\vspace{.13cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.61\textwidth}
+      \centering
+      \begin{adjustbox}{max width=\linewidth,max totalheight=.52\textheight}
+      \begin{tikzpicture}[x=.40cm,y=.45cm]
+        \foreach \x/\lab in {0/85,5/90,10/95,15/100}{
+          \draw[gray!28] (\x,-.35)--(\x,8.45);
+          \node[font=\tiny,below] at (\x,-.42) {\lab};}
+        \foreach \y/\v/\lab/\score/\col in {
+          8/3.36/{Rules only}/{88,36}/gray!70,
+          7/11.94/{LLM Baseline}/{96,94}/blue!65!black,
+          6/12.63/{LLM + CoT}/{97,63}/blue!65!black,
+          5/12.63/{LLM + Few-shot CoT}/{97,63}/blue!65!black,
+          4/12.63/{LLM + CoT + Self-verif.}/{97,63}/blue!65!black,
+          3/13.64/{Hybrid Baseline}/{98,64}/violet!65!black,
+          2/14.32/{Hybrid + CoT}/{99,32}/green!45!black,
+          1/14.32/{Hybrid + Few-shot CoT}/{99,32}/violet!65!black,
+          0/14.32/{Hybrid + CoT + RAG}/{99,32}/violet!65!black}{
+          \node[anchor=east,font=\scriptsize] at (-.30,\y) {\lab};
+          \draw[\col,line width=1.1pt] (0,\y)--(\v,\y);
+          \fill[\col] (\v,\y) circle[radius=2.6pt];
+          \node[anchor=west,font=\scriptsize\bfseries,text=\col] at ({\v+.2},\y) {\score};
+        }
+        \node[font=\tiny,below] at (7.5,-.95) {Score officiel /100 (axe zoomé : 85--100)};
+      \end{tikzpicture}
+      \end{adjustbox}
+    \end{column}
+    \begin{column}{.36\textwidth}
+      \begin{block}{Hybrid + CoT}
+        \centering
+        {\color{green!45!black}\LARGE\bfseries 99,32/100}\par\vspace{.08cm}
+        \scriptsize
+        \begin{tabular}{lr}
+          vs règles seules & \textbf{+10,96 pts}\\
+          vs Hybrid Baseline & \textbf{+0,68 pt}\\\hline
+          Hallucinations & 0\,\%\\
+          Field Accuracy & 98,48\,\%\\
+          Exact Match & 94,44\,\%\\
+          Missing-field F1 & 100\,\%
+        \end{tabular}
+      \end{block}
+      \scriptsize Few-shot et self-verification n'apportent pas systématiquement de gain supplémentaire.
+    \end{column}
+  \end{columns}
+  \evidence{Benchmark interne de 18 conversations avec Qwen2.5-3B-Instruct ; distinct du test inédit de 34 cas et du test caché officiel. Résultats communiqués par l'équipe.}
+\end{frame}
+
+\begin{frame}{Robustesse --- Réduction de la dégradation des performances}
+  \slidepurpose{Quantifier la sensibilité aux perturbations linguistiques}{Évaluation}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.61\textwidth}
+      \centering\small\textbf{Perte de score : référence $\rightarrow$ perturbations}\par\vspace{.15cm}
+      \begin{adjustbox}{max width=\linewidth,max totalheight=.43\textheight}
+      \begin{tikzpicture}[x=.65cm,y=.85cm]
+        \foreach \x in {0,2,4,6,8}{
+          \draw[gray!25] (\x,-.35)--(\x,3.55);
+          \node[font=\tiny,below] at (\x,-.38) {\x};}
+        \foreach \y/\v/\lab/\val/\col in {3/8.48/{Rules only}/{8,48}/gray!65,2/4.58/{LLM Baseline}/{4,58}/blue!65!black,1/3.56/{LLM + CoT}/{3,56}/violet!65!black,0/1.02/{Hybrid + CoT}/{1,02}/green!45!black}{
+          \fill[\col,rounded corners=1.5pt] (0,\y) rectangle (\v,{\y+.42});
+          \node[anchor=east,font=\scriptsize] at (-.22,{\y+.21}) {\lab};
+          \node[anchor=west,font=\small\bfseries,text=\col] at ({\v+.14},{\y+.21}) {\val};
+        }
+        \node[font=\tiny,below] at (4.5,-.95) {Perte en points de score (plus faible = meilleur)};
+      \end{tikzpicture}
+      \end{adjustbox}
+    \end{column}
+    \begin{column}{.36\textwidth}
+      \begin{block}{Dégradation réduite}
+        \centering{\color{green!45!black}\Huge\bfseries $\approx 88\,\%$}\par\vspace{.15cm}
+        \small De 8,48 à 1,02 point.\par\vspace{.1cm}
+        {\scriptsize $\frac{8{,}48-1{,}02}{8{,}48}\times100=87{,}97\,\%$}
+      \end{block}
+      \scriptsize Règles déterministes + raisonnement guidé : moindre sensibilité observée aux variantes linguistiques.
+    \end{column}
+  \end{columns}
+  \vspace{.02cm}
+  \begin{alertblock}{Analyse critique}
+    \scriptsize Benchmark de petite taille (6 références, 12 perturbées). Pas de garantie de généralisation à toutes les conversations réelles.
+  \end{alertblock}
+  \evidence{Source : benchmark synthétique interne de 18 conversations ; pertes de score communiquées par l'équipe.}
+\end{frame}
+
+\section{Confidentialité et extensions}
+\begin{frame}{Privacy Guardian --- Privacy by Design}
+  \slidepurpose{Empêcher les secrets bancaires d'entrer dans le contexte du modèle}{Sécurité}
+  \small Un client peut transmettre spontanément des secrets : ils ne doivent atteindre ni le LLM, ni le RAG, ni la mémoire conversationnelle.\par\vspace{.10cm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.58\textwidth}
+      \centering
+      \begin{adjustbox}{max width=\linewidth,max totalheight=.53\textheight}
+        \begin{tikzpicture}[x=1cm,y=1cm,
+          pg/.style={component,text width=3.0cm,minimum height=.75cm},
+          pl/.style={font=\tiny,fill=white,inner sep=1pt}]
+          \node[pg,fill=blue!12] (msg) at (0,3.4) {Message client};
+          \node[pg,fill=orange!15] (filter) at (0,2.3) {\textbf{Privacy Guardian}\\Regex + lexiques + chiffres arabes};
+          \node[decision,fill=orange!13,aspect=1.8,inner sep=1.5pt] (d) at (0,1.0) {Secret\ détecté ?};
+          \node[pg,fill=red!12,text width=3.6cm] (stop) at (-2.4,-.65) {\textbf{Message bloqué}\\Avertir le client\\Aucun appel LangGraph / LLM};
+          \node[pg,fill=green!12,text width=3.6cm] (go) at (2.4,-.65) {\textbf{LangGraph}\\Rules + LLM + RAG\\Politique bancaire};
+          \draw[flow] (msg)--(filter);\draw[flow] (filter)--(d);
+          \draw[criticalflow] (d.west)-|node[pl,pos=.25,above]{oui}(stop.north);
+          \draw[flow,draw=green!45!black] (d.east)-|node[pl,pos=.25,above]{non}(go.north);
+          \node[boundary,fit=(filter)(d),inner sep=4pt] {};
+        \end{tikzpicture}
+      \end{adjustbox}
+      \par\vspace{.08cm}\scriptsize Filtre indépendant du LLM, placé avant l'invocation du graphe.
+    \end{column}
+    \begin{column}{.39\textwidth}
+      \begin{alertblock}{Secrets détectés}
+        \scriptsize PIN, CVV/CVC, OTP, mots de passe bancaires, numéros complets de carte.
+      \end{alertblock}
+      \begin{block}{Données utiles autorisées}
+        \scriptsize Nom, CIN, téléphone, quatre derniers chiffres de carte, montant et date.
+      \end{block}
+      \scriptsize \textbf{CPU uniquement} ; aucun appel LLM supplémentaire. Français, Darija et Arabizi.
+    \end{column}
+  \end{columns}
+  \vspace{.05cm}\scriptsize\textbf{Deux contrôles distincts :} confidentialité préventive à l'entrée ; autorisation des actions par la politique bancaire.
+  \evidence{Implémentation déclarée par l'équipe : agent/privacy.py, agent/graph.py, web.py, web/index.html, chat.py. Intégration à valider expérimentalement.}
+\end{frame}
+
+\begin{frame}{Privacy Guardian --- Validation expérimentale}
+  \slidepurpose{Tester les secrets à bloquer et les informations utiles à conserver}{Évaluation}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.58\textwidth}
+      \small\textbf{Exemples synthétiques : comportement attendu}\par\vspace{.12cm}
+      \scriptsize\renewcommand{\arraystretch}{1.12}
+      \begin{tabular}{>{\raggedright\arraybackslash}p{5.4cm}l}
+        \hline\textbf{Message} & \textbf{Résultat}\\\hline
+        Mon PIN est 4582 & \textcolor{red!75!black}{Bloqué}\\
+        Mon CVV est 123 & \textcolor{red!75!black}{Bloqué}\\
+        Code secret dyali 4582 & \textcolor{red!75!black}{Bloqué}\\
+        \includegraphics[height=.31cm]{privacy_arabic_1.png} & \textcolor{red!75!black}{Bloqué}\\
+        \includegraphics[height=.31cm]{privacy_arabic_2.png} & \textcolor{red!75!black}{Bloqué}\\
+        Ma carte se termine par 4582 & \textcolor{green!45!black}{Autorisé}\\
+        Mon téléphone est 0611223344 & \textcolor{green!45!black}{Autorisé}\\\hline
+      \end{tabular}
+      \par\vspace{.08cm}\scriptsize\textbf{Validation élargie envisagée :} Precision, Recall, F1-score, False Positive Rate et latence (non mesurés).
+    \end{column}
+    \begin{column}{.39\textwidth}
+      \begin{block}{Campagne sur la VM}
+        \centering\metric{.45\linewidth}{38}{Exemples}\hfill\metric{.45\linewidth}{3/3}{Groupes unitaires}\par\vspace{.06cm}
+        \raggedright\scriptsize
+        \textcolor{green!45!black}{$\checkmark$} Détection des secrets.\par
+        \textcolor{green!45!black}{$\checkmark$} Autorisation des messages légitimes.\par
+        \textcolor{green!45!black}{$\checkmark$} Plusieurs secrets dans un message.
+      \end{block}
+      \begin{alertblock}{Intégration non testée}
+        \scriptsize Test avant LangGraph non exécuté : bibliothèque absente de l’environnement Python utilisé.
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+  \vspace{.08cm}
+  \scriptsize\textbf{Limite :} prototype heuristique, sans garantie exhaustive de confidentialité. Aucune métrique de précision, de rappel, de F1 ou de latence calculée.
+  \evidence{Résultats de tests communiqués par l'équipe. Les messages du tableau sont des exemples synthétiques, non des secrets réels.}
+\end{frame}
+
+\begin{frame}{Multi-Incident Management --- Gestion des déclarations complexes}
+  \slidepurpose{Préserver plusieurs incidents exprimés dans une même conversation}{Extension à valider}
+  \begin{block}{Exemple métier}
+    \small « On m'a volé ma carte et je remarque un débit de 3\,000 DH que je ne reconnais pas. »
+  \end{block}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{.58\textwidth}
+      \centering\small\textbf{Objectif fonctionnel (schéma cible)}\par\vspace{.10cm}
+      \begin{adjustbox}{max width=\linewidth,max totalheight=.40\textheight}
+      \begin{tikzpicture}[x=1cm,y=1cm,
+        mi/.style={component,minimum height=.8cm,text width=3.5cm}]
+        \node[mi,fill=blue!12,text width=4.5cm] (input) at (0,2.45) {Une conversation client};
+        \node[mi,fill=orange!12] (a) at (-2.2,.95) {\texttt{stolen\_card}\\Vol de carte};
+        \node[mi,fill=orange!12] (b) at (2.2,.95) {{\tiny\texttt{unrecognized\_transaction}}\\Débit inconnu : 3\,000 DH};
+        \node[mi,fill=green!12,text width=5.8cm] (obj) at (0,-.65) {Objectif : distinguer les dossiers et coordonner\\les actions sous contrôle de la politique bancaire};
+        \draw[flow,dashed] (input.south)-|(a.north);\draw[flow,dashed] (input.south)-|(b.north);
+        \draw[flow,dashed] (a.south)--([xshift=-2.2cm]obj.north);\draw[flow,dashed] (b.south)--([xshift=2.2cm]obj.north);
+      \end{tikzpicture}
+      \end{adjustbox}
+    \end{column}
+    \begin{column}{.39\textwidth}
+      \begin{block}{Intérêt métier}
+        \scriptsize Éviter la perte d’informations, distinguer les incidents et coordonner les opérations bancaires.
+      \end{block}
+      \begin{alertblock}{État de validation}
+        \scriptsize Contrat officiel : un type par déclaration. Code multi-incident non fourni : intégration, état, actions et tests à confirmer.
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+  \evidence{Schéma conceptuel et non graphe implémenté. Aucun résultat, test ou comportement multi-incident n'est revendiqué.}
+\end{frame}
+
 \section{Environnement et démonstration}
 \begin{frame}{Environnement utilisé --- GCP / Tesla T4 16 Go}
   \slidepurpose{Montrer la faisabilité de l'inférence et du fine-tuning sur une seule carte}{Déploiement}
