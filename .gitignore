@@ -1,0 +1,20 @@
+# Organisers' files: internal hackathon material, not for redistribution (see banking_data/DATASET_CARD.md).
+# Copy the folder given by the organisers to banking_data/ after cloning.
+banking_data/
+
+# Built from train.jsonl: rebuild with  python tools/build_rag_index.py
+rag_index/
+
+# Local outputs (predictions.jsonl for the hidden test IS committed at 16h00)
+predictions_dev.jsonl
+p_*.jsonl
+lo_*.jsonl
+*cache*.json
+actions_log.jsonl
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
